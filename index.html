@@ -72,8 +72,9 @@ button:active{transform:scale(.97)}
     </div>
   </div>
   <p class="tips">Le jeu accélère sans pause : au-delà de 30 secondes, les éclairs apparaissent. Bonne chance.</p>
+  <section id="total"></section>
   <section class="lb">
-    <h3>Classement</h3>
+    <h3>Classement du jeu</h3>
     <ol id="list"></ol>
     <p class="st" id="lbStatus">Chargement du classement…</p>
   </section>
@@ -248,7 +249,7 @@ async function submit(s,name,localBest){
       if(!r.ok)throw 0;
       const best=await r.json();
       msg.textContent=s>=best&&s>0?'Nouveau record, score enregistré !':'Score enregistré. Votre record : '+best;
-      load();return;
+      load();window.turbSummaryRefresh?.();return;
     }catch(e){await new Promise(r=>setTimeout(r,1500*(i+1)))}
   }
   msg.textContent='Réseau indisponible : score non enregistré. Record sur ce téléphone : '+localBest;
@@ -258,5 +259,6 @@ setInterval(()=>{if(!document.hidden&&mode!=='play')load()},20000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode!=='play')load()});
 })();
 </script>
+<script src="summary.js"></script>
 </body>
 </html>

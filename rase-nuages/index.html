@@ -72,8 +72,9 @@ button:active{transform:scale(.97)}
     </div>
   </div>
   <p class="tips">Petites touches régulières plutôt que gros coups. Le jeu accélère et les passages se resserrent.</p>
+  <section id="total"></section>
   <section class="lb">
-    <h3>Classement</h3>
+    <h3>Classement du jeu</h3>
     <ol id="list"></ol>
     <p class="st" id="lbStatus">Chargement du classement…</p>
   </section>
@@ -280,7 +281,7 @@ async function submit(s,name,localBest){
       if(!r.ok)throw 0;
       const best=await r.json();
       msg.textContent=s>=best&&s>0?'Nouveau record, score enregistré !':'Score enregistré. Votre record : '+best;
-      load();return;
+      load();window.turbSummaryRefresh?.();return;
     }catch(e){await new Promise(r=>setTimeout(r,1500*(i+1)))}
   }
   msg.textContent='Réseau indisponible : score non enregistré. Record sur ce téléphone : '+localBest;
@@ -293,5 +294,6 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(mode==='
 window.__rn={get mode(){return mode},get score(){return score},get y(){return plane.y},get vy(){return plane.vy},next:()=>{const c=cols.find(c=>c.x+COLW/2+PR>PX);return c&&{x:c.x,c:c.c,g:c.g}},flap,start};
 })();
 </script>
+<script src="../summary.js"></script>
 </body>
 </html>
