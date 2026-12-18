@@ -35,12 +35,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-
 button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 26px;background:var(--acc);color:#2a1500;cursor:pointer}
 button:active{transform:scale(.97)}
 .share{display:inline-block;text-decoration:none;font-weight:700;border-radius:12px;padding:12px 20px;background:#25d366;color:#05230f}
-.lb{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
-.lb h3{margin:0 0 8px;font-size:18px}
-.lb ol{list-style:none;margin:0;padding:0}
-.lb li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;padding:8px 6px;border-bottom:1px solid var(--line);align-items:center}
-.lb li:last-child{border-bottom:0}
-.lb li.me{background:rgba(255,159,67,.14);border-radius:8px}
 .rk{color:var(--mute);font-weight:700}
 .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc{font-weight:800;color:var(--acc2)}
@@ -73,12 +67,6 @@ button:active{transform:scale(.97)}
   </div>
   <p class="tips">Le jeu accélère sans pause : au-delà de 30 secondes, les éclairs apparaissent. Bonne chance.</p>
   <section id="total"></section>
-  <section class="lb">
-    <h3>Classement du jeu</h3>
-    <ol id="list"></ol>
-    <p class="st" id="lbStatus">Chargement du classement…</p>
-  </section>
-  <a class="other" href="rase-nuages/">Autre jeu : Rase-Nuages ☁️</a>
 </div>
 <script src="config.js"></script>
 <script>
@@ -90,7 +78,7 @@ cv.width=W*DPR;cv.height=H*DPR;cx.scale(DPR,DPR);
 const nameEl=$('name');
 const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 nameEl.value=store.get('turb-name')||'';
-nameEl.addEventListener('input',()=>{store.set('turb-name',nameEl.value);renderLb()});
+nameEl.addEventListener('input',()=>{store.set('turb-name',nameEl.value)});
 
 /* ---------- état du jeu ---------- */
 let mode='idle',t=0,bonus=0,last=0;
@@ -169,12 +157,13 @@ function update(dt){
 function gameOver(){
   mode='over';
   const s=score(),nm=nameEl.value.trim().slice(0,20);
-  const lb=Math.max(s,+store.get('turb-best')||0);store.set('turb-best',lb);
+  navigator.vibrate?.(150);
+  const prev=+store.get('turb-best')||0,lb=Math.max(s,prev);store.set('turb-best',lb);
   $('finalScore').textContent=s;
   $('finalMsg').textContent='Enregistrement du score…';
   $('share').href='https://wa.me/?text='+encodeURIComponent('Turbulences : '+nm+' a fait '+s+' points (record '+lb+'). À toi de jouer : '+location.href.split('#')[0]);
   $('ovOver').classList.remove('hide');
-  submit(s,nm,lb);
+  endGame(s,nm,prev,lb);
 }
 
 /* ---------- dessin ---------- */
@@ -212,53 +201,13 @@ function frame(ts){
 }
 requestAnimationFrame(frame);
 
-/* ---------- classement partagé (Supabase, API REST) ---------- */
-const C=window.TURB_CONFIG||{},URL_=(C.SUPABASE_URL||'').replace(/\/$/,''),KEY=C.SUPABASE_KEY||'';
-const ready=!!(URL_&&KEY);
-// Clé publishable (sb_publishable_…) : uniquement dans l'en-tête apikey ; une ancienne clé anon (JWT) va aussi en Bearer.
-const H_={apikey:KEY,'Content-Type':'application/json'};if(KEY.startsWith('eyJ'))H_.Authorization='Bearer '+KEY;
-const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
-let rows=[];
-function renderLb(){
-  const ol=$('list'),me=norm(nameEl.value);ol.textContent='';
-  rows.forEach((r,i)=>{
-    const li=document.createElement('li');if(me&&r.id===me)li.className='me';
-    const a=document.createElement('span');a.className='rk';a.textContent=i+1;
-    const b=document.createElement('span');b.className='nm';b.textContent=r.name||'?';
-    const c=document.createElement('span');c.className='sc';c.textContent=r.best;
-    li.append(a,b,c);ol.append(li);
-  });
+/* ---------- fin de partie : envoi du score, record, défi (summary.js) ---------- */
+function endGame(s,nm,prev,lb){
+  if(window.turbEnd)window.turbEnd({game:'t',score:s,name:nm,prev,unit:'points'});
+  else $('finalMsg').textContent='Classement indisponible. Record sur ce téléphone : '+lb;
 }
-async function load(){
-  if(!ready){$('lbStatus').textContent='Classement pas encore configuré.';return}
-  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000);
-  try{
-    const r=await fetch(URL_+'/rest/v1/scores?select=id,name,best&order=best.desc,updated_at.asc&limit=50',{headers:H_,signal:ctl.signal});
-    if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,120));
-    rows=await r.json();renderLb();
-    $('lbStatus').textContent=rows.length?'Mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Aucun score pour l\'instant : lancez la première partie.';
-  }catch(e){$('lbStatus').textContent='Classement momentanément indisponible ('+(e&&e.message||e)+').'}
-  finally{clearTimeout(to)}
-}
-async function submit(s,name,localBest){
-  const msg=$('finalMsg');
-  if(!ready){msg.textContent='Votre record sur ce téléphone : '+localBest;return}
-  for(let i=0;i<3;i++){
-    try{
-      const r=await fetch(URL_+'/rest/v1/rpc/submit_score',{method:'POST',headers:H_,body:JSON.stringify({p_name:name,p_score:s})});
-      if(!r.ok)throw 0;
-      const best=await r.json();
-      msg.textContent=s>=best&&s>0?'Nouveau record, score enregistré !':'Score enregistré. Votre record : '+best;
-      load();window.turbSummaryRefresh?.();return;
-    }catch(e){await new Promise(r=>setTimeout(r,1500*(i+1)))}
-  }
-  msg.textContent='Réseau indisponible : score non enregistré. Record sur ce téléphone : '+localBest;
-}
-load();
-setInterval(()=>{if(!document.hidden&&mode!=='play')load()},20000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode!=='play')load()});
 })();
 </script>
-<script src="summary.js?v=7"></script>
+<script src="summary.js?v=8"></script>
 </body>
 </html>

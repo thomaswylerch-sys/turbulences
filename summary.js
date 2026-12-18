@@ -34,7 +34,6 @@
   .tabs button{font:inherit;font-size:13.5px;font-weight:700;min-height:40px;padding:6px 4px;border-radius:9px;background:transparent;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .tabs button[aria-selected=true]{background:var(--acc);color:#2a1500}
   .tabs button:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
-  .lb{display:none}
   .race{background:rgba(0,0,0,.22);border-radius:12px;padding:10px 10px 6px;margin:8px 0}
   .race .rh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .race .rh b{font-size:15px}
@@ -75,7 +74,15 @@
   .annexe h3{color:var(--ink);font-size:16px;margin:0 0 8px}
   .annexe ul{margin:0;padding-left:18px}
   .annexe li{margin:0 0 6px}
-  .annexe b{color:var(--ink)}`;
+  .annexe b{color:var(--ink)}
+  .confetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+  .ov h2.rec{color:#ffd166;animation:pop .6s cubic-bezier(.2,1.6,.4,1)}
+  .big.rec{color:#ffd166;text-shadow:0 0 18px rgba(255,209,102,.8);animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes pop{0%{transform:scale(.4);opacity:0}100%{transform:none;opacity:1}}
+  .duel{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:330px}
+  .duel span{width:100%;color:var(--mute);font-size:13px;font-weight:600}
+  .duel a{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:6px 11px;border-radius:999px;background:rgba(37,211,102,.14);border:1px solid #25d366;color:#d6ffe6;font-size:13.5px;font-weight:700;text-decoration:none;max-width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .duel a small{font-weight:600;color:#9be8b8}`;
   document.head.append(css);
   if (nameEl && !document.querySelector('.namehint')) {
     const p = document.createElement('p'); p.className = 'namehint';
@@ -362,6 +369,69 @@
     else msg += ' 👑 Tu es en tête !';
     if (s.rank === n && n > 2) msg += ' 🍻 Pour l\'instant, c\'est toi qui paies la tournée.';
     p.textContent = msg;
+  };
+
+  // ----- fin de partie (appelé par les deux jeux) : envoi, record festif, défi -----
+  const GAMES = { t: { rpc: 'submit_score', name: 'Turbulences' }, rn: { rpc: 'submit_score_rn', name: 'Rase-Nuages' } };
+  const root = new URL(onRN ? '../' : './', location.href.split(/[?#]/)[0]).href;
+  function confetti() {
+    const stage = document.querySelector('.stage'); if (!stage || !motionOK) return;
+    const c = document.createElement('canvas'); c.className = 'confetti'; stage.append(c);
+    const w = c.width = stage.clientWidth * 2, h = c.height = stage.clientHeight * 2, x = c.getContext('2d');
+    const cols = ['#ffd166', '#ff9f43', '#4cc9f0', '#3ddc84', '#ff6b9a', '#fff'];
+    const P = Array.from({ length: 140 }, () => ({ x: w / 2 + (Math.random() - .5) * w * .3, y: h * .45, vx: (Math.random() - .5) * w * 1.3, vy: -h * (.5 + Math.random() * .7), r: Math.random() * 6, s: 6 + Math.random() * 8, c: cols[Math.random() * cols.length | 0] }));
+    let t0 = 0;
+    const step = ts => {
+      t0 = t0 || ts; const dt = 1 / 60, el_ = (ts - t0) / 1000;
+      x.clearRect(0, 0, w, h); x.globalAlpha = Math.max(0, 1 - Math.max(0, el_ - 1.8));
+      P.forEach(p => { p.vy += h * 1.1 * dt; p.vx *= .985; p.x += p.vx * dt; p.y += p.vy * dt; p.r += .2; x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); x.restore() });
+      if (el_ < 2.8) requestAnimationFrame(step); else c.remove();
+    };
+    requestAnimationFrame(step);
+  }
+  function duel(game, score, unit) {
+    const ov = document.getElementById('ovOver'), k = me(), s = k && stat(k); if (!ov) return;
+    let box = ov.querySelector('.duel'); if (box) box.remove();
+    if (!s || ranked.length < 2) return;
+    // cibles : les 2 juste devant, puis celui juste derrière
+    const tg = [ranked[s.i - 1], ranked[s.i - 2], ranked[s.i + 1]].filter(Boolean).slice(0, 3);
+    box = document.createElement('div'); box.className = 'duel';
+    box.append(Object.assign(document.createElement('span'), { textContent: '⚔️ Défier sur WhatsApp :' }));
+    const done = GAMES[game].name + ' : ' + nf(score) + ' ' + unit + ' à l\'instant.';
+    tg.forEach(r => {
+      const gap = Math.abs(r.total - s.r.total), ahead = r.total > s.r.total;
+      const txt = ahead
+        ? r.name + ', plus que ' + nf(gap + 1) + ' pts et je te passe devant au classement général 😏 (' + done + ') Défends ta place : ' + root
+        : r.name + ', ' + nf(gap) + ' pts d\'avance sur toi au général 😎 (' + done + ') Viens me chercher : ' + root;
+      const a = document.createElement('a'); a.href = 'https://wa.me/?text=' + encodeURIComponent(txt); a.target = '_blank'; a.rel = 'noopener';
+      a.append(r.name + ' ', Object.assign(document.createElement('small'), { textContent: (ahead ? '▲' : '▼') + nf(gap) }));
+      box.append(a);
+    });
+    const p = document.getElementById('rankMsg'); (p || document.getElementById('finalMsg')).after(box);
+  }
+  window.turbEnd = async ({ game, score, name, prev, unit }) => {
+    const ov = document.getElementById('ovOver'), h2 = ov && ov.querySelector('h2'), big = document.getElementById('finalScore'), msg = document.getElementById('finalMsg');
+    const rm = document.getElementById('rankMsg'); if (rm) rm.textContent = '';
+    ov && ov.querySelector('.duel')?.remove();
+    // record perso : meilleur que tout ce qu'on connaît (ce téléphone + classement en ligne)
+    const mine = all.find(r => r.k === me()), known = Math.max(prev || 0, (mine && mine[game]) || 0);
+    const rec = score > 0 && score > known;
+    if (h2) { h2.dataset.t = h2.dataset.t || h2.textContent; h2.textContent = rec ? '🏆 Nouveau record !' : h2.dataset.t; h2.classList.toggle('rec', rec) }
+    if (big) { big.classList.remove('rec'); if (rec) { big.offsetWidth; big.classList.add('rec') } }
+    if (rec) { confetti(); navigator.vibrate?.([60, 50, 60, 50, 180]) }
+    if (!URL_ || !KEY) { msg.textContent = 'Classement pas encore configuré.'; return }
+    for (let i = 0; i < 3; i++) {
+      try {
+        const r = await fetch(URL_ + '/rest/v1/rpc/' + GAMES[game].rpc, { method: 'POST', headers: { ...H_, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_name: name, p_score: score }) });
+        if (!r.ok) throw 0;
+        const best = await r.json();
+        msg.textContent = rec ? (known ? 'Ancien record : ' + nf(known) + ' ' + unit + '. Score enregistré !' : 'Premier score enregistré !') : 'Score enregistré. Ton record : ' + nf(best) + ' ' + unit + '.';
+        await window.turbSummaryRefresh();
+        duel(game, score, unit);
+        return;
+      } catch (e) { await new Promise(r => setTimeout(r, 1500 * (i + 1))) }
+    }
+    msg.textContent = 'Réseau indisponible : score non enregistré. Record sur ce téléphone : ' + nf(Math.max(score, prev || 0)) + '.';
   };
   if (nameEl) nameEl.addEventListener('input', render);
   load();
