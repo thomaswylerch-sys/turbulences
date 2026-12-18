@@ -35,6 +35,15 @@
   .tabs button[aria-selected=true]{background:var(--acc);color:#2a1500}
   .tabs button:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
   .lb{display:none}
+  .race{background:rgba(0,0,0,.22);border-radius:12px;padding:10px 10px 6px;margin:8px 0}
+  .race .rh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .race .rh b{font-size:15px}
+  .race .seg{display:flex;background:rgba(0,0,0,.3);border-radius:9px;padding:3px}
+  .race .seg button{font:inherit;font-size:13px;font-weight:700;padding:6px 10px;min-height:32px;border-radius:7px;background:transparent;color:var(--mute)}
+  .race .seg button[aria-pressed=true]{background:var(--acc2);color:#04202b}
+  .race svg{display:block;width:100%;height:240px;margin-top:6px;overflow:visible}
+  .race .rnote{color:var(--mute);font-size:12px;margin:4px 2px 0}
+  .race text{font-family:system-ui,sans-serif}
   .tot .rk{position:relative}
   .tot .rk i{display:block;font-style:normal;font-size:10px;font-weight:800;line-height:1.1}
   .upc{color:#3ddc84}.dnc{color:#ff6b6b}.nw{color:#ffd166}.eq{color:var(--mute)}
@@ -109,7 +118,7 @@
   }
 
   el.className = 'tot';
-  el.innerHTML = '<h3>Classements</h3><div class="goal" hidden></div><div class="tabs" role="tablist"></div><p class="hint"></p><div class="moves" hidden></div><ol></ol><p class="st">Chargement…</p>';
+  el.innerHTML = '<h3>Classements</h3><div class="goal" hidden></div><div class="race" hidden><div class="rh"><b>📈 La course au classement</b><div class="seg" role="group" aria-label="Vue du graphique"><button type="button" data-m="pts">Points</button><button type="button" data-m="rank">Places</button></div></div><svg role="img" aria-label="Évolution du classement général"></svg><p class="rnote"></p></div><div class="tabs" role="tablist"></div><p class="hint"></p><div class="moves" hidden></div><ol></ol><p class="st">Chargement…</p>';
   const ol = el.querySelector('ol'), st = el.querySelector('.st'), hint = el.querySelector('.hint'), tabs = el.querySelector('.tabs');
   const goal = el.querySelector('.goal'), moves = el.querySelector('.moves');
   const VIEWS = [
@@ -124,6 +133,73 @@
     tabs.append(bt);
   });
   const motionOK = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ----- graphique « La course au classement » (historique des records) -----
+  const race = el.querySelector('.race'), svg = race.querySelector('svg'), rnote = race.querySelector('.rnote');
+  let hist = null, raceMode = 'pts', drawn = false;
+  race.querySelectorAll('.seg button').forEach(b => b.onclick = () => { raceMode = b.dataset.m; drawn = false; drawRace() });
+  const PAL = ['#4cc9f0', '#3ddc84', '#c77dff', '#ff6b9a', '#ffd166', '#e9edf5', '#90be6d', '#f4a261', '#b8c0ff'];
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const sv = (tag, at, txt) => { const e = document.createElementNS(SVGNS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e };
+  const hh = d => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) + ' ' + d.getHours() + 'h' + String(d.getMinutes()).padStart(2, '0');
+
+  function series() {
+    // rejoue l'historique : après chaque record, total et rang de chacun
+    const st = new Map(), pts_ = new Map(), names = new Map();
+    const ev = hist.map(h => ({ k: key(h.name), g: h.game, b: h.best, at: Date.parse(h.at), name: h.name.trim() })).filter(e => e.k && e.at).sort((a, b) => a.at - b.at);
+    for (const e of ev) {
+      const o = st.get(e.k) || { t: 0, rn: 0 }; o[e.g] = Math.max(o[e.g], e.b); st.set(e.k, o); names.set(e.k, e.name);
+      const tot = [...st].map(([k, v]) => [k, v.t + pts(v.rn)]).sort((a, b) => b[1] - a[1]);
+      tot.forEach(([k, v], i) => { const L = pts_.get(k) || []; const last = L[L.length - 1]; if (!last || last.v !== v || last.r !== i + 1) L.push({ at: e.at, v, r: i + 1, rec: k === e.k }); pts_.set(k, L) });
+    }
+    return { ev, pts_, names };
+  }
+
+  function drawRace() {
+    if (!hist || view !== 'total' || hist.length < 2) { race.hidden = true; return }
+    race.hidden = false;
+    race.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === raceMode));
+    const { ev, pts_, names } = series(), k = me(), now = Date.now();
+    // joueurs affichés : les 6 premiers actuels + moi
+    const cur = ranked.map(r => r.k).filter(x => pts_.has(x));
+    const show = cur.slice(0, 6); if (k && pts_.has(k) && !show.includes(k)) show.push(k);
+    const W = svg.clientWidth || 320; lastW = W; const H = 240, L = raceMode === 'pts' ? 40 : 24, R = 78, T = 10, B = 26;
+    const t0 = ev[0].at, t1 = Math.max(now, ev[ev.length - 1].at + 60000);
+    const X = t => L + (t - t0) / (t1 - t0) * (W - L - R);
+    let Y, maxV = 1, nR = 1;
+    if (raceMode === 'pts') { show.forEach(p => pts_.get(p).forEach(q => maxV = Math.max(maxV, q.v))); maxV *= 1.08; Y = v => T + (1 - v / maxV) * (H - T - B) }
+    else { show.forEach(p => pts_.get(p).forEach(q => nR = Math.max(nR, q.r))); Y = r => T + (r - 1) / Math.max(1, nR - 1) * (H - T - B) }
+    svg.textContent = ''; svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    // grille
+    const grid = raceMode === 'pts' ? [0, .25, .5, .75, 1].map(f => Math.round(maxV / 1.08 * f / 50) * 50) : Array.from({ length: nR }, (_, i) => i + 1).filter(r => nR <= 8 || r === 1 || r % 2 === 1 || r === nR);
+    [...new Set(grid)].forEach(g => {
+      const y = Y(g); svg.append(sv('line', { x1: L, x2: W - R, y1: y, y2: y, stroke: 'rgba(255,255,255,.08)' }));
+      svg.append(sv('text', { x: L - 6, y: y + 4, 'text-anchor': 'end', 'font-size': 10, fill: '#9db0d8' }, raceMode === 'pts' ? (g >= 1000 ? (g / 1000).toLocaleString('fr-FR') + 'k' : g) : g + 'e'));
+    });
+    [t0, (t0 + t1) / 2, t1].forEach((t, i) => svg.append(sv('text', { x: X(t), y: H - 6, 'text-anchor': ['start', 'middle', 'end'][i], 'font-size': 10, fill: '#9db0d8' }, i === 2 ? 'maintenant' : hh(new Date(t)))));
+    // courbes (en escalier), moi par-dessus
+    const ends = [];
+    show.slice().sort((a, b) => (a === k) - (b === k)).forEach(p => {
+      const list = pts_.get(p), col = p === k ? '#ff9f43' : PAL[cur.indexOf(p) % PAL.length], val = q => raceMode === 'pts' ? q.v : q.r;
+      let d = 'M' + X(list[0].at).toFixed(1) + ' ' + Y(val(list[0])).toFixed(1);
+      for (let i = 1; i < list.length; i++) d += 'H' + X(list[i].at).toFixed(1) + 'V' + Y(val(list[i])).toFixed(1);
+      d += 'H' + X(t1).toFixed(1);
+      const path = sv('path', { d, fill: 'none', stroke: col, 'stroke-width': p === k ? 3.5 : 2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', opacity: p === k || !k ? 1 : .8 });
+      svg.append(path);
+      list.forEach((q, i) => { if (i && q.rec) svg.append(sv('circle', { cx: X(q.at), cy: Y(val(q)), r: p === k ? 3.2 : 2.2, fill: col })) });
+      if (motionOK && !drawn) { const len = path.getTotalLength(); path.style.strokeDasharray = len; path.style.strokeDashoffset = len; path.getBoundingClientRect(); path.style.transition = 'stroke-dashoffset 1.4s ease-out'; path.style.strokeDashoffset = 0 }
+      ends.push({ y: Y(val(list[list.length - 1])), col, name: p === k ? 'Toi' : names.get(p), me: p === k });
+    });
+    // étiquettes en bout de ligne, écartées pour ne pas se chevaucher
+    ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 13);
+    const over = ends.length ? ends[ends.length - 1].y - (H - B) : 0; if (over > 0) ends.forEach(e => e.y -= over);
+    ends.forEach(e => { const n = e.name.length > 10 ? e.name.slice(0, 9) + '…' : e.name; svg.append(sv('text', { x: W - R + 6, y: e.y + 4, 'font-size': e.me ? 12 : 11, 'font-weight': e.me ? 800 : 600, fill: e.col }, n)) });
+    drawn = true;
+    rnote.textContent = raceMode === 'pts' ? 'Total général dans le temps : chaque marche est un nouveau record. 6 premiers' + (k && show.includes(k) && cur.indexOf(k) >= 6 ? ' + toi.' : '.') : 'Place au classement général dans le temps (1re place en haut).';
+  }
+  let lastW = 0;
+  new ResizeObserver(() => { const w = svg.clientWidth; if (!race.hidden && lastW && Math.abs(w - lastW) > 4) { drawn = true; drawRace() } }).observe(race);
+
   const me = () => key(nameEl && nameEl.value);
   const nf = n => n.toLocaleString('fr-FR');
   const ago = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' j' };
@@ -226,7 +302,7 @@
       if (Math.abs(dy) > 2) li.animate([{ transform: 'translateY(' + dy + 'px)' }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' });
     });
     st.textContent = rows.length ? (fresh ? 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') : (fresh ? 'Aucun score pour l\'instant.' : st.textContent);
-    renderGoal(); renderMoves();
+    renderGoal(); renderMoves(); drawRace();
   }
   render();
 
@@ -249,6 +325,7 @@
         m.set(k, o);
       });
       add(t, 't'); add(rn, 'rn');
+      try { const hr = await fetch(URL_ + '/rest/v1/score_history?select=game,name,best,at&order=at.asc&limit=10000', { headers: H_, cache: 'no-store' }); hist = hr.ok ? await hr.json() : null } catch (e) { hist = null }
       if (fresh) { prevTotals = {}; prevRanks = {}; ranked.forEach((r, i) => { prevTotals[r.k] = r.total; prevRanks[r.k] = i + 1 }) }
       all = [...m.values()].map(o => ({ ...o, total: (o.t || 0) + pts(o.rn || 0) }));
       ranked = all.slice().sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
