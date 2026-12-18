@@ -475,26 +475,26 @@
     if (!run) return;
     let next = null, prevV = 0;
     for (const t of run.tg) { if (score > t.v) { prevV = t.v; if (!run.passed.includes(t)) { run.passed.push(t); run.flash = t; run.fAt = performance.now(); navigator.vibrate?.(25) } } else if (!next) next = t }
-    const w = 168, h = 34, x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+    const w = 132, h = 28, x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+    const age = (performance.now() - run.fAt) / 1000, fl = run.flash && age < 1.4;
     c.save(); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
-    c.fillStyle = 'rgba(8,14,36,.55)'; c.beginPath(); c.roundRect ? c.roundRect(x0, y, w, h, 9) : c.rect(x0, y, w, h); c.fill();
-    c.font = '700 12px system-ui,sans-serif'; c.fillStyle = '#fff';
-    const label = next ? (next.me ? '🏆 Ton record ' : '🎯 ' + next.name + ' ') : '👑 Personne devant !';
-    const val = next ? nf(next.v) : '';
-    let lab = label; while (c.measureText(lab + val).width > w - 16 && lab.length > 4) lab = lab.slice(0, -2) + ' ';
-    c.fillText(lab, x0 + 8, y + 15); c.fillStyle = '#ffd166'; c.fillText(val, x0 + 8 + c.measureText(lab).width, y + 15);
-    if (next) {
-      const f = Math.max(0, Math.min(1, (score - prevV) / Math.max(1, next.v + 1 - prevV)));
-      c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x0 + 8, y + 22, w - 16, 5);
-      c.fillStyle = f > .85 ? '#ff6b6b' : '#4cc9f0'; c.fillRect(x0 + 8, y + 22, (w - 16) * f, 5);
-    }
-    const age = (performance.now() - run.fAt) / 1000;
-    if (run.flash && age < 1.4) {
-      const W_ = c.canvas.width / 2; c.globalAlpha = Math.min(1, (1.4 - age) * 2.5); c.textAlign = 'center';
-      c.font = '900 ' + Math.round(24 + 10 * Math.max(0, 1 - age * 4)) + 'px system-ui,sans-serif';
-      c.lineWidth = 6; c.strokeStyle = 'rgba(10,18,48,.8)';
-      const t = run.flash.me ? '🏆 Record battu !' : 'Doublé : ' + run.flash.name + ' !';
-      c.strokeText(t, W_ / 2, 170); c.fillStyle = run.flash.me ? '#ffd166' : '#3ddc84'; c.fillText(t, W_ / 2, 170);
+    c.fillStyle = fl ? 'rgba(20,90,50,.75)' : 'rgba(8,14,36,.5)'; c.beginPath(); c.roundRect ? c.roundRect(x0, y, w, h, 8) : c.rect(x0, y, w, h); c.fill();
+    c.font = '700 11px system-ui,sans-serif';
+    const fit = t => { while (c.measureText(t).width > w - 12 && t.length > 4) t = t.slice(0, -2) + '…'; return t };
+    if (fl) {
+      // dépassement : message bref dans l'encadré, sans rien masquer au centre
+      c.fillStyle = run.flash.me ? '#ffd166' : '#3ddc84';
+      c.fillText(fit(run.flash.me ? '🏆 Record battu !' : '✅ Doublé : ' + run.flash.name), x0 + 6, y + 18);
+    } else {
+      const val = next ? ' ' + nf(next.v) : '';
+      let lab = next ? (next.me ? '🏆 Record' : '🎯 ' + next.name) : '👑 Personne devant';
+      while (c.measureText(lab + val).width > w - 12 && lab.length > 4) lab = lab.slice(0, -2) + '…';
+      c.fillStyle = '#fff'; c.fillText(lab, x0 + 6, y + 13); c.fillStyle = '#ffd166'; c.fillText(val, x0 + 6 + c.measureText(lab).width, y + 13);
+      if (next) {
+        const f = Math.max(0, Math.min(1, (score - prevV) / Math.max(1, next.v + 1 - prevV)));
+        c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x0 + 6, y + 19, w - 12, 4);
+        c.fillStyle = f > .85 ? '#ff6b6b' : '#4cc9f0'; c.fillRect(x0 + 6, y + 19, (w - 12) * f, 4);
+      }
     }
     c.restore();
   };

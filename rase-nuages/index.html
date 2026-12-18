@@ -225,7 +225,7 @@ function draw(){
   if(mode==='play'||mode==='ready'||mode==='dying'){
     cx.textAlign='center';cx.font='800 44px system-ui,sans-serif';cx.lineWidth=6;cx.strokeStyle='rgba(10,18,48,.7)';cx.strokeText(score,W/2,70);
     cx.fillStyle=flash>0?'#ffd166':'#fff';cx.fillText(score,W/2,70);
-    window.turbHud?.(cx,score,W/2,88,'center');
+    window.turbHud?.(cx,score,8,8,'left');
   }
   if(mode==='ready'){cx.textAlign='center';cx.font='700 17px system-ui,sans-serif';cx.fillStyle='rgba(255,255,255,'+(0.6+0.35*Math.sin(t*5))+')';cx.fillText('Touchez pour décoller',W/2,H*.62)}
 }
@@ -244,6 +244,6 @@ function endGame(s,nm,prev,lb){
 window.__rn={get mode(){return mode},get score(){return score},get y(){return plane.y},get vy(){return plane.vy},next:()=>{const c=cols.find(c=>c.x+COLW/2+PR>PX);return c&&{x:c.x,c:c.c,g:c.g}},flap,start};
 })();
 </script>
-<script src="../summary.js?v=9"></script>
+<script src="../summary.js?v=10"></script>
 </body>
 </html>
