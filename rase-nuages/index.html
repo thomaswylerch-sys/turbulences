@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rase-Nuages : le jeu de la Data Office</title>
+<meta name="description" content="Touchez pour faire voler l'avion en papier entre les nuages d'orage et les piles de valises. Une seule vie, classement commun.">
+<meta property="og:title" content="Rase-Nuages : le jeu de la Data Office">
+<meta property="og:description" content="Touche pour voler entre les nuages d'orage. Le meilleur score gagne !">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://thomaswylerch-sys.github.io/turbulences/rase-nuages/">
+<meta property="og:image" content="https://thomaswylerch-sys.github.io/turbulences/rase-nuages/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0b1630">
+<style>
+:root{--bg:#0b1630;--card:#13224a;--ink:#eef3ff;--mute:#9db0d8;--acc:#ff9f43;--acc2:#4cc9f0;--line:#233766}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:440px;margin:0 auto;padding:14px 12px 40px}
+h1{margin:4px 0 2px;font-size:26px;letter-spacing:.5px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:14px}
+.who{display:flex;gap:8px;margin-bottom:10px}
+.who input{flex:1;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+.stage{position:relative;width:100%;aspect-ratio:360/560;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0a1020}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px;text-align:center;background:rgba(6,12,30,.72)}
+.ov.hide{display:none}
+.ov h2{margin:0;font-size:28px}
+.ov p{margin:0;color:var(--mute);font-size:15px}
+.big{font-size:44px;font-weight:800;color:var(--acc)}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 26px;background:var(--acc);color:#2a1500;cursor:pointer}
+button:active{transform:scale(.97)}
+.share{display:inline-block;text-decoration:none;font-weight:700;border-radius:12px;padding:12px 20px;background:#25d366;color:#05230f}
+.lb{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.lb h3{margin:0 0 8px;font-size:18px}
+.lb ol{list-style:none;margin:0;padding:0}
+.lb li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;padding:8px 6px;border-bottom:1px solid var(--line);align-items:center}
+.lb li:last-child{border-bottom:0}
+.lb li.me{background:rgba(255,159,67,.14);border-radius:8px}
+.rk{color:var(--mute);font-weight:700}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc{font-weight:800;color:var(--acc2)}
+.st{color:var(--mute);font-size:13px;margin:8px 0 0}
+.tips{color:var(--mute);font-size:13px;margin:10px 2px 0}
+.other{display:inline-block;margin-top:16px;color:var(--acc2);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Rase-Nuages</h1>
+  <p class="sub">Data Office · vacances d'équipe 2027 · une seule vie, le meilleur score gagne.</p>
+  <div class="who">
+    <input id="name" maxlength="20" placeholder="Votre prénom" autocomplete="off" aria-label="Votre prénom">
+  </div>
+  <div class="stage">
+    <canvas id="cv" aria-label="Zone de jeu"></canvas>
+    <div class="ov" id="ovStart">
+      <h2>Rase-Nuages</h2>
+      <p>Touchez l'écran (ou la barre d'espace) pour faire monter l'avion. Passez entre les nuages d'orage et les piles de valises : +1 par passage.</p>
+      <button id="btnPlay">Jouer</button>
+    </div>
+    <div class="ov hide" id="ovOver">
+      <h2>Crash !</h2>
+      <div class="big" id="finalScore">0</div>
+      <p id="finalMsg"></p>
+      <a id="share" class="share" href="#" target="_blank" rel="noopener">Partager sur WhatsApp</a>
+      <button id="btnAgain">Rejouer</button>
+    </div>
+  </div>
+  <p class="tips">Petites touches régulières plutôt que gros coups. Le jeu accélère et les passages se resserrent.</p>
+  <section class="lb">
+    <h3>Classement</h3>
+    <ol id="list"></ol>
+    <p class="st" id="lbStatus">Chargement du classement…</p>
+  </section>
+  <a class="other" href="../">Autre jeu : Turbulences ✈️</a>
+</div>
+<script src="../config.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const W=360,H=560,DPR=2,GROUND=H-46;
+cv.width=W*DPR;cv.height=H*DPR;cx.scale(DPR,DPR);
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+const nameEl=$('name');
+nameEl.value=store.get('turb-name')||'';
+nameEl.addEventListener('input',()=>{store.set('turb-name',nameEl.value);renderLb()});
+
+/* ---------- réglages ---------- */
+const GRAV=1350,FLAP=-370,MAXFALL=560,PX=96,PR=10,COLW=58,SPACING=200;
+let mode='idle',plane={y:H*.42,vy:0,rot:0},cols=[],score=0,dist=0,t=0,last=0,shake=0,flash=0,ready=false;
+const speed=()=>Math.min(220,140+score*2.2);
+const gap=()=>Math.max(122,165-score*1.4);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+function reset(){
+  plane={y:H*.42,vy:0,rot:0};cols=[];score=0;dist=0;t=0;shake=0;flash=0;
+  for(let i=0;i<3;i++)addCol(W+120+i*SPACING);
+}
+function addCol(x){
+  const g=gap(),prev=cols.length?cols[cols.length-1].c:H*.42;
+  let c=prev+rnd(-130,130);c=Math.max(70+g/2,Math.min(GROUND-50-g/2,c));
+  // décor : nombre de valises et couleurs
+  const pal=['#c0651a','#3f7cc9','#d94f4f','#2f9e78','#8b5a9e','#d9a21b'],o=Math.floor(Math.random()*6),bags=[];for(let k=0;k<20;k++)bags.push(pal[(o+k*(k%2?1:2))%6]);
+  cols.push({x,c,g,passed:false,bags,ph:Math.random()*6});
+}
+function start(){
+  const n=nameEl.value.trim();
+  if(!n){nameEl.focus();nameEl.placeholder='Entrez votre prénom pour jouer';return}
+  nameEl.blur();reset();mode='ready';
+  $('ovStart').classList.add('hide');$('ovOver').classList.add('hide');
+}
+function flap(){
+  if(mode==='ready'){mode='play'}
+  if(mode==='play'){plane.vy=FLAP;puff()}
+}
+$('btnPlay').onclick=start;$('btnAgain').onclick=start;
+cv.addEventListener('pointerdown',e=>{e.preventDefault();flap()});
+addEventListener('keydown',e=>{
+  if(document.activeElement===nameEl)return;
+  if(e.key===' '||e.key==='ArrowUp'||e.key==='Enter'){e.preventDefault();if(mode==='idle'||mode==='over'){if(mode==='over'&&performance.now()-overAt<600)return;start()}else flap()}
+});
+
+/* ---------- particules ---------- */
+let parts=[];
+function puff(){for(let i=0;i<4;i++)parts.push({x:PX-12,y:plane.y+4,vx:rnd(-90,-40),vy:rnd(-20,40),l:.45,s:rnd(2,4),c:'rgba(255,255,255,.7)'})}
+function boom(){for(let i=0;i<26;i++)parts.push({x:PX,y:plane.y,vx:rnd(-160,160),vy:rnd(-220,60),l:rnd(.5,1),s:rnd(2,5),c:Math.random()<.5?'#fff':'#c9d6f2'})}
+
+/* ---------- boucle ---------- */
+let overAt=0;
+function update(dt){
+  t+=dt;
+  if(mode==='ready'){plane.y=H*.42+Math.sin(t*3)*8;plane.rot=0;return}
+  if(mode==='play'||mode==='dying'){
+    plane.vy=Math.min(MAXFALL,plane.vy+GRAV*dt);plane.y+=plane.vy*dt;
+    plane.rot=Math.max(-.5,Math.min(1.2,plane.vy/520));
+  }
+  if(mode==='play'){
+    const sp=speed();dist+=sp*dt;
+    cols.forEach(c=>c.x-=sp*dt);
+    if(cols[0].x<-COLW-20)cols.shift();
+    const lastC=cols[cols.length-1];if(lastC.x<W+40)addCol(lastC.x+SPACING);
+    for(const c of cols){
+      if(!c.passed&&c.x+COLW/2<PX){c.passed=true;score++;flash=.25}
+      // collision cercle / rectangles (zone un peu plus petite que le dessin : plus tolérant)
+      const top=c.c-c.g/2,bot=c.c+c.g/2;
+      if(hitRect(c.x-COLW/2,-999,c.x+COLW/2,top)||hitRect(c.x-COLW/2,bot,c.x+COLW/2,GROUND))die();
+    }
+    if(plane.y+PR>GROUND)die();
+    if(plane.y<-30){plane.y=-30;plane.vy=Math.max(plane.vy,0)}
+  }
+  if(mode==='dying'&&plane.y+PR>=GROUND){plane.y=GROUND-PR;gameOver()}
+  parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=300*dt;p.l-=dt});parts=parts.filter(p=>p.l>0);
+  shake=Math.max(0,shake-dt);flash=Math.max(0,flash-dt);
+}
+function hitRect(x0,y0,x1,y1){const nx=Math.max(x0,Math.min(PX,x1)),ny=Math.max(y0,Math.min(plane.y,y1));return Math.hypot(nx-PX,ny-plane.y)<PR}
+function die(){if(mode!=='play')return;mode='dying';shake=.35;boom();plane.vy=Math.min(plane.vy,-150);if(plane.y+PR>=GROUND)gameOver()}
+function gameOver(){
+  if(mode==='over')return;mode='over';overAt=performance.now();
+  const nm=nameEl.value.trim().slice(0,20);
+  const lb=Math.max(score,+store.get('rn-best')||0);store.set('rn-best',lb);
+  $('finalScore').textContent=score;
+  $('finalMsg').textContent='Enregistrement du score…';
+  $('share').href='https://wa.me/?text='+encodeURIComponent('Rase-Nuages : '+nm+' a passé '+score+' obstacles (record '+lb+'). À toi de jouer : '+location.href.split(/[?#]/)[0]);
+  setTimeout(()=>$('ovOver').classList.remove('hide'),500);
+  submit(score,nm,lb);
+}
+
+/* ---------- dessin ---------- */
+const stars=Array.from({length:50},()=>({x:Math.random()*W,y:Math.random()*H*.6,s:.5+Math.random()*1.5,p:.2+Math.random()*.5}));
+function cloudPuff(x,y,r,hl){
+  const gr=cx.createRadialGradient(x-r*.3,y-r*.35,r*.1,x,y,r);gr.addColorStop(0,hl);gr.addColorStop(1,'#323c5c');
+  cx.fillStyle=gr;cx.beginPath();cx.arc(x,y,r,0,7);cx.fill();
+}
+function drawTop(c){
+  const x=c.x,top=c.c-c.g/2,l=x-COLW/2;
+  // colonne de nuage sombre
+  const g=cx.createLinearGradient(l,0,l+COLW,0);g.addColorStop(0,'#2b3452');g.addColorStop(.5,'#46527a');g.addColorStop(1,'#283050');
+  cx.fillStyle=g;cx.fillRect(l+6,-10,COLW-12,top-14+10);
+  for(let y=top-40;y>-30;y-=34){cloudPuff(l+8,y,14,'#5b6890');cloudPuff(l+COLW-8,y+16,14,'#5b6890')}
+  // tête de nuage grincheuse en bas
+  cloudPuff(x-16,top-14,18,'#8f9bbb');cloudPuff(x+16,top-14,18,'#8f9bbb');cloudPuff(x,top-22,22,'#a6b2cf');
+  cx.fillStyle='#fff';cx.beginPath();cx.ellipse(x-8,top-20,4.5,4.5,0,0,7);cx.ellipse(x+8,top-20,4.5,4.5,0,0,7);cx.fill();
+  cx.fillStyle='#1a1f33';cx.beginPath();cx.arc(x-7,top-19,2,0,7);cx.arc(x+7,top-19,2,0,7);cx.fill();
+  cx.strokeStyle='#1a1f33';cx.lineWidth=2.2;cx.lineCap='round';cx.beginPath();cx.moveTo(x-13,top-28);cx.lineTo(x-4,top-25);cx.moveTo(x+13,top-28);cx.lineTo(x+4,top-25);cx.stroke();
+  // petit éclair qui clignote
+  if(Math.sin(t*5+c.ph)>.6){cx.strokeStyle='#fff3a0';cx.lineWidth=2.5;cx.beginPath();cx.moveTo(x+4,top-4);cx.lineTo(x-2,top+4);cx.lineTo(x+4,top+4);cx.lineTo(x-1,top+12);cx.stroke()}
+}
+function drawBottom(c){
+  const l=c.x-COLW/2,bot=c.c+c.g/2;
+  // pile de valises, la plus haute arrive au bord du passage
+  let y=GROUND,i=0;
+  cx.save();cx.beginPath();cx.rect(l-4,bot,COLW+8,GROUND-bot+2);cx.clip();
+  while(y>bot-30){
+    const h=30,w=COLW-(i%2?6:0),ox=(i%2?3:0)+(i%3===2?-2:0);
+    cx.fillStyle=c.bags[i%c.bags.length];cx.beginPath();cx.roundRect(l+ox,y-h,w,h-2,5);cx.fill();
+    cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=2;cx.stroke();
+    cx.fillStyle='rgba(0,0,0,.18)';cx.fillRect(l+ox+w*.3,y-h,3,h-2);cx.fillRect(l+ox+w*.7,y-h,3,h-2);
+    y-=h;i++;
+  }
+  cx.restore();
+  // poignée sur la valise du haut
+  cx.strokeStyle='#ffd8a8';cx.lineWidth=3;cx.beginPath();cx.moveTo(c.x-8,bot);cx.lineTo(c.x-8,bot-6);cx.lineTo(c.x+8,bot-6);cx.lineTo(c.x+8,bot);cx.stroke();
+}
+function drawPlane(){
+  cx.save();cx.translate(PX,plane.y);cx.rotate(plane.rot+Math.PI/2);
+  cx.fillStyle='rgba(255,255,255,.3)';cx.shadowColor='rgba(255,255,255,.6)';cx.shadowBlur=10;
+  cx.fillStyle='#fff';cx.beginPath();cx.moveTo(0,-16);cx.lineTo(12,13);cx.lineTo(0,7);cx.lineTo(-12,13);cx.closePath();cx.fill();cx.shadowBlur=0;
+  cx.fillStyle='#c9d6f2';cx.beginPath();cx.moveTo(0,-16);cx.lineTo(0,7);cx.lineTo(-12,13);cx.closePath();cx.fill();
+  cx.restore();
+}
+function draw(){
+  cx.save();
+  if(shake>0)cx.translate((Math.random()-.5)*8*shake/.35,(Math.random()-.5)*8*shake/.35);
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1230');g.addColorStop(.5,'#24407a');g.addColorStop(.8,'#e0783a');g.addColorStop(.92,'#ffb35c');
+  cx.fillStyle=g;cx.fillRect(-10,-10,W+20,H+20);
+  const sg=cx.createRadialGradient(W*.6,GROUND,8,W*.6,GROUND,230);sg.addColorStop(0,'rgba(255,220,150,.7)');sg.addColorStop(1,'rgba(255,150,70,0)');cx.fillStyle=sg;cx.fillRect(-10,-10,W+20,H+20);
+  stars.forEach(s=>{const x=((s.x-dist*s.p*.1)%W+W)%W;cx.fillStyle='rgba(255,255,255,.75)';cx.fillRect(x,s.y,s.s,s.s)});
+  // silhouettes lointaines (parallaxe)
+  cx.fillStyle='rgba(20,18,40,.45)';
+  for(let k=0;k<3;k++){const x=((k*190-dist*.25)%570+570)%570-100;cx.fillRect(x,GROUND-110,18,110);cx.beginPath();cx.moveTo(x-10,GROUND-110);cx.lineTo(x+28,GROUND-110);cx.lineTo(x+22,GROUND-132);cx.lineTo(x-4,GROUND-132);cx.closePath();cx.fill()}
+  cols.forEach(c=>{drawTop(c);drawBottom(c)});
+  // sol : piste
+  const gg=cx.createLinearGradient(0,GROUND,0,H);gg.addColorStop(0,'#3a2d4a');gg.addColorStop(1,'#1c1628');cx.fillStyle=gg;cx.fillRect(-10,GROUND,W+20,H-GROUND+10);
+  cx.fillStyle='rgba(255,180,100,.6)';cx.fillRect(-10,GROUND,W+20,2);
+  cx.fillStyle='rgba(255,255,255,.4)';for(let x=-((dist)%60);x<W;x+=60)cx.fillRect(x,GROUND+20,30,4);
+  parts.forEach(p=>{cx.globalAlpha=Math.max(0,Math.min(1,p.l*2));cx.fillStyle=p.c;cx.fillRect(p.x,p.y,p.s,p.s)});cx.globalAlpha=1;
+  if(mode!=='idle')drawPlane();
+  cx.restore();
+  if(mode==='play'||mode==='ready'||mode==='dying'){
+    cx.textAlign='center';cx.font='800 44px system-ui,sans-serif';cx.lineWidth=6;cx.strokeStyle='rgba(10,18,48,.7)';cx.strokeText(score,W/2,70);
+    cx.fillStyle=flash>0?'#ffd166':'#fff';cx.fillText(score,W/2,70);
+  }
+  if(mode==='ready'){cx.textAlign='center';cx.font='700 17px system-ui,sans-serif';cx.fillStyle='rgba(255,255,255,'+(0.6+0.35*Math.sin(t*5))+')';cx.fillText('Touchez pour décoller',W/2,H*.62)}
+}
+function frame(ts){
+  const dt=Math.min(.033,(ts-last)/1000||0);last=ts;
+  update(dt);draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- classement (Supabase) ---------- */
+const C=window.TURB_CONFIG||{},URL_=(C.SUPABASE_URL||'').replace(/\/$/,''),KEY=C.SUPABASE_KEY||'';
+const ok=!!(URL_&&KEY);
+const H_={apikey:KEY,'Content-Type':'application/json'};if(KEY.startsWith('eyJ'))H_.Authorization='Bearer '+KEY;
+const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+let rows=[];
+function renderLb(){
+  const ol=$('list'),me=norm(nameEl.value);ol.textContent='';
+  rows.forEach((r,i)=>{
+    const li=document.createElement('li');if(me&&r.id===me)li.className='me';
+    const a=document.createElement('span');a.className='rk';a.textContent=i+1;
+    const b=document.createElement('span');b.className='nm';b.textContent=r.name||'?';
+    const c=document.createElement('span');c.className='sc';c.textContent=r.best;
+    li.append(a,b,c);ol.append(li);
+  });
+}
+async function load(){
+  if(!ok){$('lbStatus').textContent='Classement pas encore configuré.';return}
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000);
+  try{
+    const r=await fetch(URL_+'/rest/v1/scores_rn?select=id,name,best&order=best.desc,updated_at.asc&limit=50',{headers:H_,signal:ctl.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,120));
+    rows=await r.json();renderLb();
+    $('lbStatus').textContent=rows.length?'Mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Aucun score pour l\'instant : lancez la première partie.';
+  }catch(e){$('lbStatus').textContent='Classement momentanément indisponible ('+(e&&e.message||e)+').'}
+  finally{clearTimeout(to)}
+}
+async function submit(s,name,localBest){
+  const msg=$('finalMsg');
+  if(!ok){msg.textContent='Votre record sur ce téléphone : '+localBest;return}
+  for(let i=0;i<3;i++){
+    try{
+      const r=await fetch(URL_+'/rest/v1/rpc/submit_score_rn',{method:'POST',headers:H_,body:JSON.stringify({p_name:name,p_score:s})});
+      if(!r.ok)throw 0;
+      const best=await r.json();
+      msg.textContent=s>=best&&s>0?'Nouveau record, score enregistré !':'Score enregistré. Votre record : '+best;
+      load();return;
+    }catch(e){await new Promise(r=>setTimeout(r,1500*(i+1)))}
+  }
+  msg.textContent='Réseau indisponible : score non enregistré. Record sur ce téléphone : '+localBest;
+}
+load();
+setInterval(()=>{if(!document.hidden&&(mode==='idle'||mode==='over'))load()},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(mode==='idle'||mode==='over'))load()});
+
+// accès pour les tests automatisés
+window.__rn={get mode(){return mode},get score(){return score},get y(){return plane.y},get vy(){return plane.vy},next:()=>{const c=cols.find(c=>c.x+COLW/2+PR>PX);return c&&{x:c.x,c:c.c,g:c.g}},flap,start};
+})();
+</script>
+</body>
+</html>
