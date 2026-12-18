@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Rubik:wght@600;700;800&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Rubik,sans-serif;color:#fff;overflow:hidden;position:relative;
+background:radial-gradient(700px 420px at 50% 100%,rgba(255,215,150,.8),rgba(255,150,70,0)),linear-gradient(#08102c 0%,#1d3670 42%,#c9683a 80%,#ffb35c 100%)}
+.stars{position:absolute;inset:0}
+.kick{font-weight:700;color:#ffd29a;letter-spacing:.04em}
+h1{font-family:"Lilita One";font-weight:400;line-height:.95;text-shadow:0 6px 0 #c2541a,0 10px 30px rgba(0,0,0,.45)}
+.tag{font-weight:800;text-shadow:0 3px 14px rgba(0,0,0,.5);line-height:1.15}
+.phones{display:flex;justify-content:center}
+.ph{position:relative}
+.ph .scr{border-radius:28px;overflow:hidden;border:6px solid rgba(255,255,255,.9);box-shadow:0 24px 60px rgba(0,0,0,.5);background:#0a1230}
+.ph img{display:block;width:100%;height:100%;object-fit:cover}
+.lbl{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;background:#0b1630;border:3px solid #4cc9f0;border-radius:999px;font-weight:800;padding:.3em .9em;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.lbl small{display:block;font-weight:600;color:#9db0d8;font-size:.62em;text-align:center}
+.plus{font-family:"Lilita One";color:#ffd29a;text-shadow:0 4px 0 #c2541a;align-self:center}
+.rule{background:rgba(8,16,40,.72);border:2px solid rgba(255,255,255,.18);border-radius:18px;font-weight:700;line-height:1.3}
+.rule b{color:#ffb15c}
+.cta{display:inline-block;background:#ff9f43;color:#2a1500;font-weight:800;border-radius:.6em;padding:.4em 1em;box-shadow:0 8px 0 #c2541a,0 14px 30px rgba(0,0,0,.35)}
+.url{font-weight:800;color:#5a2508}
+/* vertical 1080x1350 */
+.v{width:1080px;height:1350px;padding:58px 70px 50px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.v .kick{font-size:30px}
+.v h1{font-size:120px;margin-top:12px}
+.v .tag{font-size:40px;margin-top:16px}
+.v .phones{gap:26px;margin-top:34px}
+.v .ph .scr{width:280px;height:436px}
+.v .ph:first-child{transform:rotate(-4deg)}.v .ph:last-child{transform:rotate(4deg)}
+.v .lbl{bottom:-28px;font-size:32px}
+.v .plus{font-size:90px}
+.v .rule{font-size:30px;padding:20px 30px;margin-top:56px}
+.v .cta{font-size:42px;margin-top:28px}
+.v .url{font-size:28px;margin-top:22px}
+/* horizontal 1200x630 */
+.h{width:1200px;height:630px;padding:0 60px;display:flex;align-items:center;gap:40px}
+.h .tx{flex:1}
+.h .kick{font-size:19px;white-space:nowrap}
+.h h1{font-size:96px;margin-top:10px}
+.h .tag{font-size:30px;margin-top:14px}
+.h .cta{font-size:30px;margin-top:28px}
+.h .phones{gap:14px}
+.h .ph .scr{width:220px;height:342px}
+.h .ph:first-child{transform:rotate(-4deg)}.h .ph:last-child{transform:rotate(4deg);margin-top:30px}
+.h .lbl{bottom:-22px;font-size:24px}
+.h .plus{font-size:60px}
+</style>
+</head>
+<body>
+<canvas class="stars" id="st"></canvas>
+<div id="root"></div>
+<script>
+{
+const m=new URLSearchParams(location.search).get('m')||'v';
+const W=m==='v'?1080:1200,H=m==='v'?1350:630;
+const cv=document.getElementById('st');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+let s=3;const r=()=>(s=s*16807%2147483647)/2147483647;
+for(let i=0;i<150;i++){const y=r()*H*.5;c.fillStyle='rgba(255,255,255,'+(0.2+r()*.6)*(1-y/(H*.5))+')';const z=1+r()*2.2;c.fillRect(r()*W,y,z,z)}
+const phones=`<div class="phones">
+  <div class="ph"><div class="scr"><img src="t_shot.png"></div><div class="lbl">✈️ Turbulences<small>Glisse pour esquiver</small></div></div>
+  <div class="plus">+</div>
+  <div class="ph"><div class="scr"><img src="rn_shot.png"></div><div class="lbl">☁️ Rase-Nuages<small>Touche pour voler</small></div></div>
+</div>`;
+const root=document.getElementById('root');
+document.body.className=m;
+if(m==='v'){
+  root.outerHTML=`<div class="v" style="position:relative">
+  <div class="kick">DATA OFFICE · VACANCES D'ÉQUIPE 2027</div>
+  <h1>2 jeux,<br>1 tournée</h1>
+  <div class="tag">Additionne tes meilleurs scores.</div>
+  ${phones}
+  <div class="rule">🍻 Le <b>dernier du classement</b> le soir de l'arrivée<br>au Airbnb <b>paie sa tournée</b> !</div>
+  <div class="cta">Joue maintenant</div>
+  <div class="url">thomaswylerch-sys.github.io/turbulences</div></div>`;
+}else{
+  root.outerHTML=`<div class="h" style="position:relative">
+  <div class="tx"><div class="kick">DATA OFFICE · VACANCES D'ÉQUIPE 2027</div>
+  <h1>2 jeux,<br>1 tournée</h1>
+  <div class="tag">Le dernier du classement<br>paie sa tournée 🍻</div>
+  <div class="cta">Joue maintenant</div></div>
+  ${phones}</div>`;
+}
+document.body.style.width=W+'px';document.body.style.height=H+'px';
+Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>{}))]).then(()=>document.body.dataset.ready=1);
+}
+</script>
+</body>
+</html>
