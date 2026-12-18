@@ -12,6 +12,9 @@ create table if not exists public.scores (
 alter table public.scores enable row level security;
 
 -- Tout le monde peut lire le classement.
+-- Les nouveaux projets n'accordent plus ce droit par défaut.
+grant select on public.scores to anon, authenticated;
+
 drop policy if exists "lecture publique" on public.scores;
 create policy "lecture publique" on public.scores for select using (true);
 
