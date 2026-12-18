@@ -99,7 +99,7 @@ function start(){
   const n=nameEl.value.trim();
   if(!n){nameEl.focus();nameEl.placeholder='Entrez votre prénom pour jouer';return}
   nameEl.blur();
-  reset();mode='play';
+  reset();mode='play';window.turbRunStart?.('t');
   $('ovStart').classList.add('hide');$('ovOver').classList.add('hide');
 }
 
@@ -185,12 +185,14 @@ function draw(){
   gulls.forEach(gl=>{const f=Math.sin(t*14+gl.ph)*5;cx.beginPath();cx.moveTo(gl.x-12,gl.y-f);cx.quadraticCurveTo(gl.x-5,gl.y-8,gl.x,gl.y);cx.quadraticCurveTo(gl.x+5,gl.y-8,gl.x+12,gl.y-f);cx.stroke()});
   cx.save();cx.translate(plane.x,plane.y);
   cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.ellipse(4,22,10,4,0,0,7);cx.fill();
-  cx.fillStyle='#fff';cx.beginPath();cx.moveTo(0,-15);cx.lineTo(11,13);cx.lineTo(0,7);cx.lineTo(-11,13);cx.closePath();cx.fill();
-  cx.fillStyle='#c9d6f2';cx.beginPath();cx.moveTo(0,-15);cx.lineTo(0,7);cx.lineTo(-11,13);cx.closePath();cx.fill();
+  const pc=window.turbPlane?window.turbPlane():['#fff','#c9d6f2'];
+  cx.fillStyle=pc[0];cx.beginPath();cx.moveTo(0,-15);cx.lineTo(11,13);cx.lineTo(0,7);cx.lineTo(-11,13);cx.closePath();cx.fill();
+  cx.fillStyle=pc[1];cx.beginPath();cx.moveTo(0,-15);cx.lineTo(0,7);cx.lineTo(-11,13);cx.closePath();cx.fill();
   cx.restore();
   if(mode==='play'){
     cx.fillStyle='#fff';cx.font='800 22px system-ui,sans-serif';cx.textAlign='left';cx.fillText(score(),14,32);
     cx.font='600 13px system-ui,sans-serif';cx.fillStyle='#cfe0ff';cx.fillText(t.toFixed(1)+' s',14,50);
+    window.turbHud?.(cx,score(),W-12,14,'right');
   }
 }
 function frame(ts){
@@ -208,6 +210,6 @@ function endGame(s,nm,prev,lb){
 }
 })();
 </script>
-<script src="summary.js?v=8"></script>
+<script src="summary.js?v=9"></script>
 </body>
 </html>

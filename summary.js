@@ -53,7 +53,7 @@
   .goal .g2{margin-top:4px}.goal .g3{margin-top:4px;color:#ffb3b3;font-weight:600}
   .moves{background:rgba(0,0,0,.22);border-radius:12px;padding:8px 12px;margin:0 0 8px;font-size:13px}
   .moves .mt{font-weight:700;margin-bottom:4px}.moves .mv{padding:2px 0;color:var(--mute)}.moves .mv b{color:var(--ink)}
-  .toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);max-width:min(92vw,420px);background:#2a1500;color:#ffe2c4;border:2px solid #ff9f43;border-radius:14px;padding:12px 16px;font-weight:700;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.5);transition:transform .35s;z-index:50}
+  .toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-160%);max-width:min(92vw,420px);background:#2a1500;color:#ffe2c4;border:2px solid #ff9f43;border-radius:14px;padding:12px 16px;font-weight:700;font-size:14px;box-shadow:0 12px 30px rgba(0,0,0,.5);transition:transform .35s;z-index:50}
   .toast.on{transform:translate(-50%,0)}
   #rankMsg{color:#ffd166;font-weight:700;font-size:15px;margin:0;max-width:320px}
   button.pulse{animation:pulse 1.2s ease-in-out infinite}
@@ -82,7 +82,19 @@
   .duel{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px;max-width:330px}
   .duel span{width:100%;color:var(--mute);font-size:13px;font-weight:600}
   .duel a{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:6px 11px;border-radius:999px;background:rgba(37,211,102,.14);border:1px solid #25d366;color:#d6ffe6;font-size:13.5px;font-weight:700;text-decoration:none;max-width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-  .duel a small{font-weight:600;color:#9be8b8}`;
+  .duel a small{font-weight:600;color:#9be8b8}
+  #nearMsg{color:#ffb3b3;font-weight:700;font-size:15px;margin:0;max-width:320px}
+  #nearMsg span{display:block}#nearMsg .good{color:#3ddc84}
+  #ovOver{cursor:pointer;overflow-y:auto;justify-content:safe center;gap:8px}
+  .skins{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px}
+  .skins .sh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-bottom:6px}
+  .skins .sh b{color:var(--ink);font-size:14px}
+  .skins .row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+  .skins button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:6px 2px;border-radius:10px;background:rgba(0,0,0,.25);border:2px solid transparent;color:var(--mute);font-size:10.5px;font-weight:700;line-height:1.1}
+  .skins button svg{width:26px;height:26px}
+  .skins button[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:rgba(255,159,67,.12)}
+  .skins button:disabled{opacity:.45;cursor:default}
+  .skins button:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}`;
   document.head.append(css);
   if (nameEl && !document.querySelector('.namehint')) {
     const p = document.createElement('p'); p.className = 'namehint';
@@ -336,7 +348,7 @@
       if (fresh) { prevTotals = {}; prevRanks = {}; ranked.forEach((r, i) => { prevTotals[r.k] = r.total; prevRanks[r.k] = i + 1 }) }
       all = [...m.values()].map(o => ({ ...o, total: (o.t || 0) + pts(o.rn || 0) }));
       ranked = all.slice().sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-      fresh = true; render();
+      fresh = true; render(); if (+ls.get('turb-unlocked')) renderSkins(); else checkUnlock();
       // alerte : quelqu'un vient de me doubler pendant que je suis sur la page
       const k = me(), s = k && stat(k);
       if (s && prevRanks && prevRanks[k] && s.rank > prevRanks[k]) {
@@ -409,9 +421,101 @@
     });
     const p = document.getElementById('rankMsg'); (p || document.getElementById('finalMsg')).after(box);
   }
+  // ----- couleurs d'avion à débloquer (selon le total général) -----
+  const SKINS = [
+    { id: 'papier', name: 'Papier', min: 0, c: ['#ffffff', '#c9d6f2'] },
+    { id: 'lagon', name: 'Lagon', min: 250, c: ['#8ef3ff', '#26b0d4'] },
+    { id: 'menthe', name: 'Menthe', min: 500, c: ['#a6ffcf', '#30bf74'] },
+    { id: 'corail', name: 'Corail', min: 800, c: ['#ffc1b0', '#ff6464'] },
+    { id: 'orchidee', name: 'Orchidée', min: 1100, c: ['#e7c2ff', '#9b55ff'] },
+    { id: 'or', name: 'Or', min: 1400, c: ['#fff0a8', '#e0a020'] },
+    { id: 'aurore', name: 'Aurore', min: 1800, rainbow: true }
+  ];
+  const ls = { get: k => { try { return localStorage.getItem(k) } catch (e) { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch (e) {} } };
+  const myTotal = () => { const m = all.find(r => r.k === me()); return Math.max(m?.t || 0, +ls.get('turb-best') || 0) + pts(Math.max(m?.rn || 0, +ls.get('rn-best') || 0)) };
+  const unlocked = () => { const T = myTotal(); return SKINS.filter(x => T >= x.min) };
+  const skinCols = (x, ts) => x.rainbow ? (h => ['hsl(' + h + ',95%,75%)', 'hsl(' + (h + 40) % 360 + ',85%,55%)'])(Math.round(ts * 70) % 360) : x.c;
+  window.turbPlane = () => { const id = ls.get('turb-skin'), x = unlocked().find(s => s.id === id) || SKINS[0]; return skinCols(x, performance.now() / 1000) };
+  const skinBox = document.createElement('div'); skinBox.className = 'skins';
+  const stage = document.querySelector('.stage'); if (stage) stage.before(skinBox);
+  function renderSkins() {
+    const T = myTotal(), un = unlocked(), cur = (un.find(s => s.id === ls.get('turb-skin')) || SKINS[0]).id, nx = SKINS.find(x => x.min > T);
+    skinBox.textContent = '';
+    const h = document.createElement('div'); h.className = 'sh';
+    h.append(Object.assign(document.createElement('b'), { textContent: '🎨 Ton avion' }), nx ? 'Encore ' + nf(nx.min - T) + ' pts au général pour « ' + nx.name + ' »' : 'Toutes les couleurs débloquées 👑');
+    const row = document.createElement('div'); row.className = 'row';
+    SKINS.forEach(x => {
+      const ok = T >= x.min, b = document.createElement('button'); b.type = 'button'; b.disabled = !ok; b.setAttribute('aria-pressed', x.id === cur);
+      b.title = ok ? x.name : x.name + ' : ' + nf(x.min) + ' pts au général';
+      const c = x.rainbow ? ['url(#rb)', '#9b55ff'] : x.c;
+      b.innerHTML = '<svg viewBox="-16 -18 32 34" aria-hidden="true">' + (x.rainbow ? '<defs><linearGradient id="rb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b9a"/><stop offset=".5" stop-color="#ffd166"/><stop offset="1" stop-color="#4cc9f0"/></linearGradient></defs>' : '') + '<path d="M0-16 12 13 0 7-12 13Z" fill="' + c[0] + '"/><path d="M0-16V7L-12 13Z" fill="' + c[1] + '" opacity=".85"/></svg>';
+      b.append(ok ? x.name : '🔒 ' + (x.min >= 1000 ? (x.min / 1000).toLocaleString('fr-FR') + 'k' : x.min));
+      b.onclick = () => { ls.set('turb-skin', x.id); renderSkins() };
+      row.append(b);
+    });
+    skinBox.append(h, row);
+  }
+  function checkUnlock() {
+    const n = unlocked().length, was = +ls.get('turb-unlocked') || 0;
+    if (n > was) { ls.set('turb-unlocked', n); if (was) { const x = unlocked()[n - 1]; ls.set('turb-skin', x.id); toast('🎨 Nouvelle couleur débloquée : ' + x.name + ' ! Ton avion change de couleur.') } }
+    renderSkins();
+  }
+
+  // ----- rival à battre pendant la partie -----
+  let run = null;
+  window.turbRunStart = game => {
+    const k = me(), mine = all.find(r => r.k === k);
+    const own = Math.max(+ls.get(game === 't' ? 'turb-best' : 'rn-best') || 0, (mine && mine[game]) || 0);
+    const tg = all.filter(r => r.k !== k && r[game] != null && r[game] > 0).map(r => ({ name: r.name, v: r[game] }));
+    if (own > 0) tg.push({ name: 'ton record', v: own, me: true });
+    tg.sort((a, b) => a.v - b.v);
+    run = { game, tg, passed: [], flash: null, fAt: 0 };
+  };
+  window.turbHud = (c, score, x, y, align) => {
+    if (!run) return;
+    let next = null, prevV = 0;
+    for (const t of run.tg) { if (score > t.v) { prevV = t.v; if (!run.passed.includes(t)) { run.passed.push(t); run.flash = t; run.fAt = performance.now(); navigator.vibrate?.(25) } } else if (!next) next = t }
+    const w = 168, h = 34, x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+    c.save(); c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+    c.fillStyle = 'rgba(8,14,36,.55)'; c.beginPath(); c.roundRect ? c.roundRect(x0, y, w, h, 9) : c.rect(x0, y, w, h); c.fill();
+    c.font = '700 12px system-ui,sans-serif'; c.fillStyle = '#fff';
+    const label = next ? (next.me ? '🏆 Ton record ' : '🎯 ' + next.name + ' ') : '👑 Personne devant !';
+    const val = next ? nf(next.v) : '';
+    let lab = label; while (c.measureText(lab + val).width > w - 16 && lab.length > 4) lab = lab.slice(0, -2) + ' ';
+    c.fillText(lab, x0 + 8, y + 15); c.fillStyle = '#ffd166'; c.fillText(val, x0 + 8 + c.measureText(lab).width, y + 15);
+    if (next) {
+      const f = Math.max(0, Math.min(1, (score - prevV) / Math.max(1, next.v + 1 - prevV)));
+      c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x0 + 8, y + 22, w - 16, 5);
+      c.fillStyle = f > .85 ? '#ff6b6b' : '#4cc9f0'; c.fillRect(x0 + 8, y + 22, (w - 16) * f, 5);
+    }
+    const age = (performance.now() - run.fAt) / 1000;
+    if (run.flash && age < 1.4) {
+      const W_ = c.canvas.width / 2; c.globalAlpha = Math.min(1, (1.4 - age) * 2.5); c.textAlign = 'center';
+      c.font = '900 ' + Math.round(24 + 10 * Math.max(0, 1 - age * 4)) + 'px system-ui,sans-serif';
+      c.lineWidth = 6; c.strokeStyle = 'rgba(10,18,48,.8)';
+      const t = run.flash.me ? '🏆 Record battu !' : 'Doublé : ' + run.flash.name + ' !';
+      c.strokeText(t, W_ / 2, 170); c.fillStyle = run.flash.me ? '#ffd166' : '#3ddc84'; c.fillText(t, W_ / 2, 170);
+    }
+    c.restore();
+  };
+  function nearText(score, unit) {
+    if (!run) return null;
+    const next = run.tg.find(t => score <= t.v), beat = run.passed.filter(t => !t.me).map(t => t.name);
+    const parts = [];
+    if (beat.length) parts.push({ good: true, t: '💥 Doublé à ' + GAMES[run.game].name + ' pendant cette partie : ' + (beat.length > 3 ? beat.slice(-3).join(', ') + ' et ' + (beat.length - 3) + ' autres' : beat.join(', ')) + '.' });
+    if (next) { const g = next.v - score + 1; parts.push({ good: false, t: next.me ? '😬 À ' + nf(g) + ' ' + unit + ' de ton record.' : '😬 ' + nf(g) + ' ' + unit + ' de plus et tu passais ' + next.name + '.' }) }
+    return parts;
+  }
+  const ovEl = document.getElementById('ovOver'); let shownAt = 0;
+  if (ovEl) ovEl.addEventListener('click', e => { if (e.target.closest('a,button') || performance.now() - shownAt < 700) return; document.getElementById('btnAgain')?.click() });
+
   window.turbEnd = async ({ game, score, name, prev, unit }) => {
     const ov = document.getElementById('ovOver'), h2 = ov && ov.querySelector('h2'), big = document.getElementById('finalScore'), msg = document.getElementById('finalMsg');
     const rm = document.getElementById('rankMsg'); if (rm) rm.textContent = '';
+    shownAt = performance.now();
+    let nm = document.getElementById('nearMsg'); if (!nm && big) { nm = document.createElement('p'); nm.id = 'nearMsg'; big.after(nm) }
+    if (nm) { nm.textContent = ''; (nearText(score, unit) || []).forEach(x => nm.append(Object.assign(document.createElement('span'), { className: x.good ? 'good' : '', textContent: x.t }))) }
+    run = null;
     ov && ov.querySelector('.duel')?.remove();
     // record perso : meilleur que tout ce qu'on connaît (ce téléphone + classement en ligne)
     const mine = all.find(r => r.k === me()), known = Math.max(prev || 0, (mine && mine[game]) || 0);
@@ -427,13 +531,14 @@
         const best = await r.json();
         msg.textContent = rec ? (known ? 'Ancien record : ' + nf(known) + ' ' + unit + '. Score enregistré !' : 'Premier score enregistré !') : 'Score enregistré. Ton record : ' + nf(best) + ' ' + unit + '.';
         await window.turbSummaryRefresh();
-        duel(game, score, unit);
+        duel(game, score, unit); checkUnlock();
         return;
       } catch (e) { await new Promise(r => setTimeout(r, 1500 * (i + 1))) }
     }
     msg.textContent = 'Réseau indisponible : score non enregistré. Record sur ce téléphone : ' + nf(Math.max(score, prev || 0)) + '.';
   };
-  if (nameEl) nameEl.addEventListener('input', render);
+  if (nameEl) nameEl.addEventListener('input', () => { render(); renderSkins() });
+  renderSkins();
   load();
   setInterval(() => { if (!document.hidden) load() }, 30000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load() });
