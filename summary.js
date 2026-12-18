@@ -28,12 +28,62 @@
   .tot .det b{color:#ff9f43;font-weight:700}
   .tot .sc{font-weight:800;color:var(--acc2);font-size:18px}
   .tot .st{color:var(--mute);font-size:13px;margin:8px 0 0}
-  .namehint{color:var(--mute);font-size:12px;margin:-4px 2px 10px}`;
+  .namehint{color:var(--mute);font-size:12px;margin:-4px 2px 10px}
+  .games{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+  .games a{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:14px;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--line)}
+  .games a .ic{font-size:26px;line-height:1}
+  .games a b{display:block;font-size:15px}
+  .games a small{display:block;color:var(--mute);font-size:12px;line-height:1.25}
+  .games a.here{border-color:rgba(255,159,67,.55);background:rgba(255,159,67,.10)}
+  .games a.here small{color:#ffb15c;font-weight:700}
+  .games a.go{background:linear-gradient(135deg,#1f3a7a,#13224a);border-color:#4cc9f0;box-shadow:0 0 0 3px rgba(76,201,240,.15)}
+  .games a.go small{color:#4cc9f0;font-weight:700}
+  .games a.go:active{transform:scale(.98)}
+  .games-t{color:var(--mute);font-size:13px;margin:-2px 2px 8px;font-weight:600}
+  .annexe{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;color:var(--mute);font-size:14px}
+  .annexe h3{color:var(--ink);font-size:16px;margin:0 0 8px}
+  .annexe ul{margin:0;padding-left:18px}
+  .annexe li{margin:0 0 6px}
+  .annexe b{color:var(--ink)}`;
   document.head.append(css);
   if (nameEl && !document.querySelector('.namehint')) {
     const p = document.createElement('p'); p.className = 'namehint';
     p.textContent = 'Gardez le même prénom dans les deux jeux : vos meilleurs scores s\'additionnent au classement général.';
     nameEl.closest('.who').after(p);
+  }
+
+
+  // ----- bandeau des deux jeux (haut de page) + annexe (bas de page) -----
+  const onRN = /\/rase-nuages\//.test(location.pathname);
+  const base = onRN ? '../' : '';
+  const sub = document.querySelector('.sub');
+  if (sub && !document.querySelector('.games')) {
+    const t = document.createElement('p'); t.className = 'games-t'; t.textContent = '2 jeux · 1 classement général';
+    const g = document.createElement('nav'); g.className = 'games'; g.setAttribute('aria-label', 'Les deux jeux');
+    const card = (href, ic, name, here, txt) => {
+      const a = document.createElement('a'); a.href = href; a.className = here ? 'here' : 'go';
+      if (here) a.setAttribute('aria-current', 'page');
+      const i = document.createElement('span'); i.className = 'ic'; i.textContent = ic;
+      const d = document.createElement('span'); const b = document.createElement('b'); b.textContent = name;
+      const m = document.createElement('small'); m.textContent = here ? 'Vous êtes ici' : txt;
+      d.append(b, m); a.append(i, d); return a;
+    };
+    g.append(card(base, '✈️', 'Turbulences', !onRN, 'Jouer →'), card(base + 'rase-nuages/', '☁️', 'Rase-Nuages', onRN, 'Jouer →'));
+    sub.after(t, g);
+  }
+  document.querySelectorAll('a.other').forEach(a => a.remove());
+  const wrap = document.querySelector('.wrap');
+  if (wrap && !document.querySelector('.annexe')) {
+    const ax = document.createElement('section'); ax.className = 'annexe';
+    ax.innerHTML = '<h3>Comment ça marche</h3><ul>'
+      + '<li><b>Deux jeux</b> : Turbulences (esquiver les obstacles en glissant le doigt) et Rase-Nuages (toucher l\'écran pour voler entre les obstacles). Les deux cartes en haut de page permettent de passer de l\'un à l\'autre.</li>'
+      + '<li><b>Rejouez autant que vous voulez</b> : seul votre meilleur score de chaque jeu est gardé. Il est enregistré automatiquement à la fin de chaque partie, sans compte ni inscription.</li>'
+      + '<li><b>Classement général</b> : votre meilleur score Turbulences + votre meilleur score Rase-Nuages. Chaque jeu garde aussi son propre classement.</li>'
+      + '<li><b>Même prénom dans les deux jeux</b>, sinon vos scores ne s\'additionnent pas. Il est rempli automatiquement d\'un jeu à l\'autre sur le même téléphone ; accents et majuscules sont ignorés. « 1 jeu sur 2 » signale qu\'il manque un des deux scores.</li>'
+      + '<li><b>L\'enjeu</b> : le dernier du classement général le soir de l\'arrivée au Airbnb paie sa tournée 🍻. Ne pas jouer à un jeu, c\'est compter 0 pour ce jeu.</li>'
+      + '<li><b>À savoir</b> : les deux jeux ne comptent pas à la même échelle. Une partie de Turbulences rapporte souvent des centaines de points, Rase-Nuages quelques dizaines : Turbulences pèse donc plus dans le total.</li>'
+      + '</ul>';
+    wrap.append(ax);
   }
 
   el.className = 'tot';
