@@ -2,7 +2,7 @@
 // Chargé par les deux jeux. Affiche dans <section id="total">.
 (() => {
   // Coefficient appliqué au score Rase-Nuages avant addition (1 = somme brute).
-  const RN_FACTOR = 1;
+  const RN_FACTOR = 5;
 
   const C = window.TURB_CONFIG || {}, URL_ = (C.SUPABASE_URL || '').replace(/\/$/, ''), KEY = C.SUPABASE_KEY || '';
   const H_ = { apikey: KEY }; if (KEY.startsWith('eyJ')) H_.Authorization = 'Bearer ' + KEY;
@@ -78,16 +78,16 @@
     ax.innerHTML = '<h3>Comment ça marche</h3><ul>'
       + '<li><b>Deux jeux</b> : Turbulences (esquiver les obstacles en glissant le doigt) et Rase-Nuages (toucher l\'écran pour voler entre les obstacles). Les deux cartes en haut de page permettent de passer de l\'un à l\'autre.</li>'
       + '<li><b>Rejouez autant que vous voulez</b> : seul votre meilleur score de chaque jeu est gardé. Il est enregistré automatiquement à la fin de chaque partie, sans compte ni inscription.</li>'
-      + '<li><b>Classement général</b> : votre meilleur score Turbulences + votre meilleur score Rase-Nuages. Chaque jeu garde aussi son propre classement.</li>'
+      + '<li><b>Classement général</b> : votre meilleur score Turbulences + 5 fois votre meilleur score Rase-Nuages. Chaque jeu garde aussi son propre classement.</li>'
       + '<li><b>Même prénom dans les deux jeux</b>, sinon vos scores ne s\'additionnent pas. Il est rempli automatiquement d\'un jeu à l\'autre sur le même téléphone ; accents et majuscules sont ignorés. « 1 jeu sur 2 » signale qu\'il manque un des deux scores.</li>'
       + '<li><b>L\'enjeu</b> : le dernier du classement général le soir de l\'arrivée au Airbnb paie sa tournée 🍻. Ne pas jouer à un jeu, c\'est compter 0 pour ce jeu.</li>'
-      + '<li><b>À savoir</b> : les deux jeux ne comptent pas à la même échelle. Une partie de Turbulences rapporte souvent des centaines de points, Rase-Nuages quelques dizaines : Turbulences pèse donc plus dans le total.</li>'
+      + '<li><b>À savoir</b> : les deux jeux ne comptent pas à la même échelle. Une partie de Turbulences rapporte souvent des centaines de points, Rase-Nuages quelques dizaines : c\'est pourquoi chaque point de Rase-Nuages compte 5 fois dans le classement général.</li>'
       + '</ul>';
     wrap.append(ax);
   }
 
   el.className = 'tot';
-  el.innerHTML = '<h3>Classement général</h3><p class="hint">Meilleur score Turbulences + meilleur score Rase-Nuages, par prénom.</p><ol></ol><p class="st">Chargement…</p>';
+  el.innerHTML = '<h3>Classement général</h3><p class="hint">Meilleur score Turbulences + 5 × meilleur score Rase-Nuages, par prénom.</p><ol></ol><p class="st">Chargement…</p>';
   const ol = el.querySelector('ol'), st = el.querySelector('.st');
   let rows = [];
 
@@ -101,7 +101,7 @@
       const a = document.createElement('span'); a.className = 'rk'; a.textContent = i + 1;
       const b = document.createElement('span'); b.className = 'nm'; b.textContent = r.name;
       const d = document.createElement('span'); d.className = 'det';
-      d.append('✈️ ' + (r.t ?? '–') + ' · ☁️ ' + (r.rn ?? '–'));
+      d.append('✈️ ' + (r.t ?? '–') + ' · ☁️ ' + (r.rn == null ? '–' : r.rn + ' × 5'));
       if (r.t == null || r.rn == null) { const w = document.createElement('b'); w.textContent = ' · 1 jeu sur 2'; d.append(w) }
       if (i === rows.length - 1 && rows.length > 2) d.append(' · 🍻 paie sa tournée');
       b.append(d);
