@@ -2,7 +2,9 @@
 // Chargé par les deux jeux. Affiche dans <section id="total">.
 (() => {
   // Coefficient appliqué au score Rase-Nuages avant addition (1 = somme brute).
-  const RN_FACTOR = 3;
+  const RN_FACTOR = 1.5;
+  const F = String(RN_FACTOR).replace('.', ','); // affichage français : 1,5
+  const pts = n => Math.round(n * RN_FACTOR);
 
   const C = window.TURB_CONFIG || {}, URL_ = (C.SUPABASE_URL || '').replace(/\/$/, ''), KEY = C.SUPABASE_KEY || '';
   const H_ = { apikey: KEY }; if (KEY.startsWith('eyJ')) H_.Authorization = 'Bearer ' + KEY;
@@ -83,10 +85,10 @@
     ax.innerHTML = '<h3>Comment ça marche</h3><ul>'
       + '<li><b>Deux jeux</b> : Turbulences (esquiver les obstacles en glissant le doigt) et Rase-Nuages (toucher l\'écran pour voler entre les obstacles). Les deux cartes en haut de page permettent de passer de l\'un à l\'autre.</li>'
       + '<li><b>Rejouez autant que vous voulez</b> : seul votre meilleur score de chaque jeu est gardé. Il est enregistré automatiquement à la fin de chaque partie, sans compte ni inscription.</li>'
-      + '<li><b>Classement général</b> : votre meilleur score Turbulences + ' + RN_FACTOR + ' fois votre meilleur score Rase-Nuages. Les onglets du classement montrent aussi le classement de chaque jeu.</li>'
+      + '<li><b>Classement général</b> : votre meilleur score Turbulences + ' + F + ' fois votre meilleur score Rase-Nuages. Les onglets du classement montrent aussi le classement de chaque jeu.</li>'
       + '<li><b>Même prénom dans les deux jeux</b>, sinon vos scores ne s\'additionnent pas. Il est rempli automatiquement d\'un jeu à l\'autre sur le même téléphone ; accents et majuscules sont ignorés. « 1 jeu sur 2 » signale qu\'il manque un des deux scores.</li>'
       + '<li><b>L\'enjeu</b> : le dernier du classement général le soir de l\'arrivée au Airbnb paie sa tournée 🍻. Ne pas jouer à un jeu, c\'est compter 0 pour ce jeu.</li>'
-      + '<li><b>À savoir</b> : les deux jeux ne comptent pas à la même échelle. Une partie de Turbulences rapporte souvent des centaines de points, Rase-Nuages quelques dizaines : c\'est pourquoi chaque point de Rase-Nuages compte ' + RN_FACTOR + ' fois dans le classement général.</li>'
+      + '<li><b>À savoir</b> : les deux jeux ne comptent pas à la même échelle. Une partie de Turbulences rapporte souvent des centaines de points, Rase-Nuages quelques dizaines : c\'est pourquoi chaque point de Rase-Nuages compte ' + F + ' fois dans le classement général.</li>'
       + '</ul>';
     wrap.append(ax);
   }
@@ -95,9 +97,9 @@
   el.innerHTML = '<h3>Classements</h3><div class="tabs" role="tablist"></div><p class="hint"></p><ol></ol><p class="st">Chargement…</p>';
   const ol = el.querySelector('ol'), st = el.querySelector('.st'), hint = el.querySelector('.hint'), tabs = el.querySelector('.tabs');
   const VIEWS = [
-    { id: 'total', label: 'Général', hint: 'Meilleur score Turbulences + ' + RN_FACTOR + ' × meilleur score Rase-Nuages, par prénom.' },
+    { id: 'total', label: 'Général', hint: 'Meilleur score Turbulences + ' + F + ' × meilleur score Rase-Nuages, par prénom.' },
     { id: 't', label: 'Turbulences', hint: 'Meilleur score de chacun à Turbulences.' },
-    { id: 'rn', label: 'Rase-Nuages', hint: 'Meilleur score de chacun à Rase-Nuages (compte ' + RN_FACTOR + ' fois dans le général).' }
+    { id: 'rn', label: 'Rase-Nuages', hint: 'Meilleur score de chacun à Rase-Nuages (compte ' + F + ' fois dans le général).' }
   ];
   let view = 'total', all = [], fresh = false;
   VIEWS.forEach(v => {
@@ -121,10 +123,10 @@
       const b = document.createElement('span'); b.className = 'nm'; b.textContent = r.name;
       const d = document.createElement('span'); d.className = 'det';
       if (view === 'total') {
-        d.append('✈️ ' + (r.t ?? '–') + ' · ☁️ ' + (r.rn == null ? '–' : r.rn + ' × ' + RN_FACTOR));
+        d.append('✈️ ' + (r.t ?? '–') + ' · ☁️ ' + (r.rn == null ? '–' : r.rn + ' × ' + F));
         if (r.t == null || r.rn == null) { const w = document.createElement('b'); w.textContent = ' · 1 jeu sur 2'; d.append(w) }
         if (last) d.append(' · 🍻 paie sa tournée');
-      } else if (view === 'rn') d.append('= ' + r.rn * RN_FACTOR + ' pts au général');
+      } else if (view === 'rn') d.append('= ' + pts(r.rn) + ' pts au général');
       if (d.textContent) b.append(d);
       const c = document.createElement('span'); c.className = 'sc'; c.textContent = view === 'total' ? r.total : r[view];
       li.append(a, b, c); ol.append(li);
@@ -152,7 +154,7 @@
         m.set(k, o);
       });
       add(t, 't'); add(rn, 'rn');
-      all = [...m.values()].map(o => ({ ...o, total: (o.t || 0) + Math.round((o.rn || 0) * RN_FACTOR) }));
+      all = [...m.values()].map(o => ({ ...o, total: (o.t || 0) + pts(o.rn || 0) }));
       fresh = true; render();
     } catch (e) { st.textContent = 'Classement général momentanément indisponible (' + (e.message || e) + ').' }
   }
