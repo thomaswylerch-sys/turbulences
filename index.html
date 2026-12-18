@@ -205,7 +205,8 @@ requestAnimationFrame(frame);
 /* ---------- classement partagé (Supabase, API REST) ---------- */
 const C=window.TURB_CONFIG||{},URL_=(C.SUPABASE_URL||'').replace(/\/$/,''),KEY=C.SUPABASE_KEY||'';
 const ready=!!(URL_&&KEY);
-const H_={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
+// Clé publishable (sb_publishable_…) : uniquement dans l'en-tête apikey ; une ancienne clé anon (JWT) va aussi en Bearer.
+const H_={apikey:KEY,'Content-Type':'application/json'};if(KEY.startsWith('eyJ'))H_.Authorization='Bearer '+KEY;
 const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
 let rows=[];
 function renderLb(){
