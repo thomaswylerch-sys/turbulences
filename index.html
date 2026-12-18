@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turbulences : le jeu de la Data Office</title>
+<meta name="description" content="Pilotez un avion en papier, esquivez nuages, mouettes et éclairs. Une seule vie, classement commun.">
+<meta property="og:title" content="Turbulences : le jeu de la Data Office">
+<meta property="og:description" content="Une seule vie, le meilleur score gagne. À toi de jouer !">
+<meta name="theme-color" content="#0b1630">
+<style>
+:root{--bg:#0b1630;--card:#13224a;--ink:#eef3ff;--mute:#9db0d8;--acc:#ff9f43;--acc2:#4cc9f0;--line:#233766}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:440px;margin:0 auto;padding:14px 12px 40px}
+h1{margin:4px 0 2px;font-size:26px;letter-spacing:.5px}
+.sub{color:var(--mute);margin:0 0 12px;font-size:14px}
+.who{display:flex;gap:8px;margin-bottom:10px}
+.who input{flex:1;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+.stage{position:relative;width:100%;aspect-ratio:360/560;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0a1020}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:22px;text-align:center;background:rgba(6,12,30,.72)}
+.ov.hide{display:none}
+.ov h2{margin:0;font-size:28px}
+.ov p{margin:0;color:var(--mute);font-size:15px}
+.big{font-size:44px;font-weight:800;color:var(--acc)}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:13px 26px;background:var(--acc);color:#2a1500;cursor:pointer}
+button:active{transform:scale(.97)}
+.share{display:inline-block;text-decoration:none;font-weight:700;border-radius:12px;padding:12px 20px;background:#25d366;color:#05230f}
+.lb{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.lb h3{margin:0 0 8px;font-size:18px}
+.lb ol{list-style:none;margin:0;padding:0}
+.lb li{display:grid;grid-template-columns:30px 1fr auto;gap:8px;padding:8px 6px;border-bottom:1px solid var(--line);align-items:center}
+.lb li:last-child{border-bottom:0}
+.lb li.me{background:rgba(255,159,67,.14);border-radius:8px}
+.rk{color:var(--mute);font-weight:700}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc{font-weight:800;color:var(--acc2)}
+.st{color:var(--mute);font-size:13px;margin:8px 0 0}
+.tips{color:var(--mute);font-size:13px;margin:10px 2px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Turbulences</h1>
+  <p class="sub">Data Office · vacances d'équipe 2027 · une seule vie, le meilleur score gagne.</p>
+  <div class="who">
+    <input id="name" maxlength="20" placeholder="Votre prénom" autocomplete="off" aria-label="Votre prénom">
+  </div>
+  <div class="stage">
+    <canvas id="cv" aria-label="Zone de jeu"></canvas>
+    <div class="ov" id="ovStart">
+      <h2>Avion en papier</h2>
+      <p>Glissez le doigt (ou les flèches du clavier) pour piloter. Esquivez nuages, mouettes et éclairs. Ramassez les valises : +50.</p>
+      <button id="btnPlay">Jouer</button>
+    </div>
+    <div class="ov hide" id="ovOver">
+      <h2>Crash !</h2>
+      <div class="big" id="finalScore">0</div>
+      <p id="finalMsg"></p>
+      <a id="share" class="share" href="#" target="_blank" rel="noopener">Partager sur WhatsApp</a>
+      <button id="btnAgain">Rejouer</button>
+    </div>
+  </div>
+  <p class="tips">Le jeu accélère sans pause : au-delà de 30 secondes, les éclairs apparaissent. Bonne chance.</p>
+  <section class="lb">
+    <h3>Classement</h3>
+    <ol id="list"></ol>
+    <p class="st" id="lbStatus">Chargement du classement…</p>
+  </section>
+</div>
+<script src="config.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d');
+const W=360,H=560,DPR=2;
+cv.width=W*DPR;cv.height=H*DPR;cx.scale(DPR,DPR);
+const nameEl=$('name');
+const store={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
+nameEl.value=store.get('turb-name')||'';
+nameEl.addEventListener('input',()=>{store.set('turb-name',nameEl.value);renderLb()});
+
+/* ---------- état du jeu ---------- */
+let mode='idle',t=0,bonus=0,last=0;
+const plane={x:W/2,y:H-120};
+const target={x:W/2,y:H-120};
+let clouds=[],gulls=[],beams=[],bags=[],spawnC=0,spawnG=3,spawnB=6,spawnBag=3;
+const keys={};
+const stars=Array.from({length:45},()=>({x:Math.random()*W,y:Math.random()*H,s:.5+Math.random()*1.6}));
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const score=()=>Math.floor(t*10)+bonus;
+
+function reset(){
+  t=0;bonus=0;clouds=[];gulls=[];beams=[];bags=[];
+  spawnC=0.4;spawnG=3;spawnB=6;spawnBag=3;
+  plane.x=W/2;plane.y=H-120;target.x=plane.x;target.y=plane.y;
+}
+function start(){
+  const n=nameEl.value.trim();
+  if(!n){nameEl.focus();nameEl.placeholder='Entrez votre prénom pour jouer';return}
+  nameEl.blur();
+  reset();mode='play';
+  $('ovStart').classList.add('hide');$('ovOver').classList.add('hide');
+}
+
+/* ---------- contrôles ---------- */
+function setTarget(e){
+  const r=cv.getBoundingClientRect();
+  const x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
+  target.x=Math.max(14,Math.min(W-14,x));
+  target.y=Math.max(H*0.3,Math.min(H-24,y-55));
+}
+cv.addEventListener('pointerdown',e=>{if(mode==='play'){setTarget(e);cv.setPointerCapture?.(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(mode==='play'&&(e.buttons||e.pointerType==='touch'))setTarget(e)});
+addEventListener('keydown',e=>{
+  if(document.activeElement===nameEl)return;
+  const k=e.key.toLowerCase();
+  if(['arrowleft','arrowright','arrowup','arrowdown','a','d','w','s','q','z'].includes(k)){keys[k]=true;e.preventDefault()}
+  if((k===' '||k==='enter')&&mode!=='play'){e.preventDefault();start()}
+});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
+$('btnPlay').onclick=start;$('btnAgain').onclick=start;
+
+/* ---------- boucle ---------- */
+function update(dt){
+  t+=dt;
+  const sp=Math.min(520,150+9*t+(t>40?(t-40)*4:0));
+  const kx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a||keys.q?1:0);
+  const ky=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w||keys.z?1:0);
+  if(kx||ky){target.x=Math.max(14,Math.min(W-14,target.x+kx*320*dt));target.y=Math.max(H*0.3,Math.min(H-24,target.y+ky*320*dt))}
+  const dx=target.x-plane.x,dy=target.y-plane.y,dist=Math.hypot(dx,dy),mv=430*dt;
+  if(dist>0.5){const f=Math.min(1,mv/dist);plane.x+=dx*f;plane.y+=dy*f}
+  stars.forEach(s=>{s.y+=sp*0.25*s.s*dt;if(s.y>H){s.y=-2;s.x=Math.random()*W}});
+  spawnC-=dt;
+  if(spawnC<=0){
+    spawnC=Math.max(0.2,0.85-0.018*t)*rnd(0.7,1.2);
+    const r=rnd(16,36);
+    clouds.push({x:rnd(r,W-r),y:-r,r,vy:sp*rnd(0.8,1.3),vx:t>12?rnd(-70,70):0});
+  }
+  if(t>18){spawnG-=dt;if(spawnG<=0){spawnG=Math.max(0.7,2.2-0.02*t)*rnd(0.8,1.2);const l=Math.random()<.5;gulls.push({x:l?-20:W+20,y:rnd(40,H*0.65),vx:(l?1:-1)*(120+t*3),ph:rnd(0,6)})}}
+  if(t>30){spawnB-=dt;if(spawnB<=0){spawnB=Math.max(2,5-0.05*t)*rnd(0.8,1.2);beams.push({x:Math.random()<.6?plane.x+rnd(-40,40):rnd(30,W-30),a:0})}}
+  spawnBag-=dt;
+  if(spawnBag<=0){spawnBag=rnd(3.5,6);bags.push({x:rnd(24,W-24),y:-20,vy:sp*0.7})}
+  clouds.forEach(c=>{c.y+=c.vy*dt;c.x+=c.vx*dt;if(c.x<c.r||c.x>W-c.r)c.vx*=-1});
+  gulls.forEach(g=>{g.x+=g.vx*dt;g.y+=Math.sin(t*4+g.ph)*70*dt});
+  beams.forEach(b=>b.a+=dt);
+  bags.forEach(b=>b.y+=b.vy*dt);
+  clouds=clouds.filter(c=>c.y<H+50);gulls=gulls.filter(g=>g.x>-40&&g.x<W+40);
+  beams=beams.filter(b=>b.a<1.25);bags=bags.filter(b=>b.y<H+30);
+  let dead=false;
+  for(const c of clouds)if(Math.hypot(c.x-plane.x,c.y-plane.y)<c.r*0.82+6)dead=true;
+  for(const g of gulls)if(Math.hypot(g.x-plane.x,g.y-plane.y)<11+5)dead=true;
+  for(const b of beams)if(b.a>0.9&&Math.abs(b.x-plane.x)<22+5)dead=true;
+  bags=bags.filter(b=>{if(Math.hypot(b.x-plane.x,b.y-plane.y)<22){bonus+=50;return false}return true});
+  if(dead)gameOver();
+}
+function gameOver(){
+  mode='over';
+  const s=score(),nm=nameEl.value.trim().slice(0,20);
+  const lb=Math.max(s,+store.get('turb-best')||0);store.set('turb-best',lb);
+  $('finalScore').textContent=s;
+  $('finalMsg').textContent='Enregistrement du score…';
+  $('share').href='https://wa.me/?text='+encodeURIComponent('Turbulences : '+nm+' a fait '+s+' points (record '+lb+'). À toi de jouer : '+location.href.split('#')[0]);
+  $('ovOver').classList.remove('hide');
+  submit(s,nm,lb);
+}
+
+/* ---------- dessin ---------- */
+function draw(){
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0a1230');g.addColorStop(.6,'#24407a');g.addColorStop(1,'#ff9f43');
+  cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.fillStyle='rgba(255,255,255,.8)';stars.forEach(s=>cx.fillRect(s.x,s.y,s.s,s.s));
+  beams.forEach(b=>{
+    if(b.a<0.9){cx.fillStyle='rgba(255,230,120,'+(0.12+0.18*(Math.sin(b.a*30)>0))+')';cx.fillRect(b.x-22,0,44,H);cx.strokeStyle='rgba(255,230,120,.7)';cx.setLineDash([8,8]);cx.strokeRect(b.x-22,0,44,H);cx.setLineDash([])}
+    else{cx.fillStyle='#fff6b0';cx.fillRect(b.x-22,0,44,H);cx.fillStyle='#fff';cx.fillRect(b.x-8,0,16,H)}
+  });
+  bags.forEach(b=>{cx.fillStyle='#c0651a';cx.fillRect(b.x-11,b.y-8,22,16);cx.strokeStyle='#ffd8a8';cx.lineWidth=2;cx.strokeRect(b.x-11,b.y-8,22,16);cx.beginPath();cx.moveTo(b.x-5,b.y-8);cx.lineTo(b.x-5,b.y-12);cx.lineTo(b.x+5,b.y-12);cx.lineTo(b.x+5,b.y-8);cx.stroke()});
+  clouds.forEach(c=>{
+    const gr=cx.createRadialGradient(c.x-c.r*.3,c.y-c.r*.3,c.r*.1,c.x,c.y,c.r);gr.addColorStop(0,'#8795b5');gr.addColorStop(1,'#3a4668');
+    cx.fillStyle=gr;cx.beginPath();cx.arc(c.x,c.y,c.r,0,7);cx.fill();
+    cx.fillStyle='rgba(20,28,50,.35)';cx.beginPath();cx.arc(c.x+c.r*.25,c.y+c.r*.25,c.r*.45,0,7);cx.fill();
+  });
+  cx.strokeStyle='#e8eefc';cx.lineWidth=3;cx.lineCap='round';
+  gulls.forEach(gl=>{const f=Math.sin(t*14+gl.ph)*5;cx.beginPath();cx.moveTo(gl.x-12,gl.y-f);cx.quadraticCurveTo(gl.x-5,gl.y-8,gl.x,gl.y);cx.quadraticCurveTo(gl.x+5,gl.y-8,gl.x+12,gl.y-f);cx.stroke()});
+  cx.save();cx.translate(plane.x,plane.y);
+  cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.ellipse(4,22,10,4,0,0,7);cx.fill();
+  cx.fillStyle='#fff';cx.beginPath();cx.moveTo(0,-15);cx.lineTo(11,13);cx.lineTo(0,7);cx.lineTo(-11,13);cx.closePath();cx.fill();
+  cx.fillStyle='#c9d6f2';cx.beginPath();cx.moveTo(0,-15);cx.lineTo(0,7);cx.lineTo(-11,13);cx.closePath();cx.fill();
+  cx.restore();
+  if(mode==='play'){
+    cx.fillStyle='#fff';cx.font='800 22px system-ui,sans-serif';cx.textAlign='left';cx.fillText(score(),14,32);
+    cx.font='600 13px system-ui,sans-serif';cx.fillStyle='#cfe0ff';cx.fillText(t.toFixed(1)+' s',14,50);
+  }
+}
+function frame(ts){
+  const dt=Math.min(0.033,(ts-last)/1000||0);last=ts;
+  if(mode==='play')update(dt);
+  else stars.forEach(s=>{s.y+=20*s.s*dt;if(s.y>H){s.y=-2;s.x=Math.random()*W}});
+  draw();requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- classement partagé (Supabase, API REST) ---------- */
+const C=window.TURB_CONFIG||{},URL_=(C.SUPABASE_URL||'').replace(/\/$/,''),KEY=C.SUPABASE_KEY||'';
+const ready=!!(URL_&&KEY);
+const H_={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
+const norm=s=>s.trim().replace(/\s+/g,' ').toLowerCase();
+let rows=[];
+function renderLb(){
+  const ol=$('list'),me=norm(nameEl.value);ol.textContent='';
+  rows.forEach((r,i)=>{
+    const li=document.createElement('li');if(me&&r.id===me)li.className='me';
+    const a=document.createElement('span');a.className='rk';a.textContent=i+1;
+    const b=document.createElement('span');b.className='nm';b.textContent=r.name||'?';
+    const c=document.createElement('span');c.className='sc';c.textContent=r.best;
+    li.append(a,b,c);ol.append(li);
+  });
+}
+async function load(){
+  if(!ready){$('lbStatus').textContent='Classement pas encore configuré.';return}
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),10000);
+  try{
+    const r=await fetch(URL_+'/rest/v1/scores?select=id,name,best&order=best.desc,updated_at.asc&limit=50',{headers:H_,signal:ctl.signal});
+    if(!r.ok)throw 0;
+    rows=await r.json();renderLb();
+    $('lbStatus').textContent=rows.length?'Mis à jour à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Aucun score pour l\'instant : lancez la première partie.';
+  }catch(e){$('lbStatus').textContent='Classement momentanément indisponible.'}
+  finally{clearTimeout(to)}
+}
+async function submit(s,name,localBest){
+  const msg=$('finalMsg');
+  if(!ready){msg.textContent='Votre record sur ce téléphone : '+localBest;return}
+  for(let i=0;i<3;i++){
+    try{
+      const r=await fetch(URL_+'/rest/v1/rpc/submit_score',{method:'POST',headers:H_,body:JSON.stringify({p_name:name,p_score:s})});
+      if(!r.ok)throw 0;
+      const best=await r.json();
+      msg.textContent=s>=best&&s>0?'Nouveau record, score enregistré !':'Score enregistré. Votre record : '+best;
+      load();return;
+    }catch(e){await new Promise(r=>setTimeout(r,1500*(i+1)))}
+  }
+  msg.textContent='Réseau indisponible : score non enregistré. Record sur ce téléphone : '+localBest;
+}
+load();
+setInterval(()=>{if(!document.hidden&&mode!=='play')load()},20000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode!=='play')load()});
+})();
+</script>
+</body>
+</html>
