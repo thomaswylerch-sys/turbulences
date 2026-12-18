@@ -1,8 +1,8 @@
-// Classement général : somme du meilleur score de chaque jeu, par prénom.
+// Classements : général (somme pondérée des meilleurs scores) et par jeu, par prénom.
 // Chargé par les deux jeux. Affiche dans <section id="total">.
 (() => {
   // Coefficient appliqué au score Rase-Nuages avant addition (1 = somme brute).
-  const RN_FACTOR = 5;
+  const RN_FACTOR = 3;
 
   const C = window.TURB_CONFIG || {}, URL_ = (C.SUPABASE_URL || '').replace(/\/$/, ''), KEY = C.SUPABASE_KEY || '';
   const H_ = { apikey: KEY }; if (KEY.startsWith('eyJ')) H_.Authorization = 'Bearer ' + KEY;
@@ -23,11 +23,16 @@
   .tot li.me{background:rgba(255,159,67,.14);border-radius:8px}
   .tot li.low{background:rgba(217,79,79,.16);border-radius:8px}
   .tot .rk{color:var(--mute);font-weight:700}
-  .tot .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
-  .tot .det{display:block;color:var(--mute);font-size:12px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tot .nm{overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  .tot .det{display:block;color:var(--mute);font-size:12px;font-weight:500;white-space:normal}
   .tot .det b{color:#ff9f43;font-weight:700}
   .tot .sc{font-weight:800;color:var(--acc2);font-size:18px}
   .tot .st{color:var(--mute);font-size:13px;margin:8px 0 0}
+  .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:rgba(0,0,0,.25);border-radius:12px;padding:4px;margin:8px 0 6px}
+  .tabs button{font:inherit;font-size:13.5px;font-weight:700;min-height:40px;padding:6px 4px;border-radius:9px;background:transparent;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabs button[aria-selected=true]{background:var(--acc);color:#2a1500}
+  .tabs button:focus-visible{outline:2px solid var(--acc2);outline-offset:2px}
+  .lb{display:none}
   .namehint{color:var(--mute);font-size:12px;margin:-4px 2px 10px}
   .games{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
   .games a{display:flex;align-items:center;gap:10px;min-height:64px;padding:10px 12px;border-radius:14px;text-decoration:none;color:var(--ink);background:var(--card);border:2px solid var(--line)}
@@ -78,38 +83,55 @@
     ax.innerHTML = '<h3>Comment ça marche</h3><ul>'
       + '<li><b>Deux jeux</b> : Turbulences (esquiver les obstacles en glissant le doigt) et Rase-Nuages (toucher l\'écran pour voler entre les obstacles). Les deux cartes en haut de page permettent de passer de l\'un à l\'autre.</li>'
       + '<li><b>Rejouez autant que vous voulez</b> : seul votre meilleur score de chaque jeu est gardé. Il est enregistré automatiquement à la fin de chaque partie, sans compte ni inscription.</li>'
-      + '<li><b>Classement général</b> : votre meilleur score Turbulences + 5 fois votre meilleur score Rase-Nuages. Chaque jeu garde aussi son propre classement.</li>'
+      + '<li><b>Classement général</b> : votre meilleur score Turbulences + ' + RN_FACTOR + ' fois votre meilleur score Rase-Nuages. Les onglets du classement montrent aussi le classement de chaque jeu.</li>'
       + '<li><b>Même prénom dans les deux jeux</b>, sinon vos scores ne s\'additionnent pas. Il est rempli automatiquement d\'un jeu à l\'autre sur le même téléphone ; accents et majuscules sont ignorés. « 1 jeu sur 2 » signale qu\'il manque un des deux scores.</li>'
       + '<li><b>L\'enjeu</b> : le dernier du classement général le soir de l\'arrivée au Airbnb paie sa tournée 🍻. Ne pas jouer à un jeu, c\'est compter 0 pour ce jeu.</li>'
-      + '<li><b>À savoir</b> : les deux jeux ne comptent pas à la même échelle. Une partie de Turbulences rapporte souvent des centaines de points, Rase-Nuages quelques dizaines : c\'est pourquoi chaque point de Rase-Nuages compte 5 fois dans le classement général.</li>'
+      + '<li><b>À savoir</b> : les deux jeux ne comptent pas à la même échelle. Une partie de Turbulences rapporte souvent des centaines de points, Rase-Nuages quelques dizaines : c\'est pourquoi chaque point de Rase-Nuages compte ' + RN_FACTOR + ' fois dans le classement général.</li>'
       + '</ul>';
     wrap.append(ax);
   }
 
   el.className = 'tot';
-  el.innerHTML = '<h3>Classement général</h3><p class="hint">Meilleur score Turbulences + 5 × meilleur score Rase-Nuages, par prénom.</p><ol></ol><p class="st">Chargement…</p>';
-  const ol = el.querySelector('ol'), st = el.querySelector('.st');
-  let rows = [];
+  el.innerHTML = '<h3>Classements</h3><div class="tabs" role="tablist"></div><p class="hint"></p><ol></ol><p class="st">Chargement…</p>';
+  const ol = el.querySelector('ol'), st = el.querySelector('.st'), hint = el.querySelector('.hint'), tabs = el.querySelector('.tabs');
+  const VIEWS = [
+    { id: 'total', label: 'Général', hint: 'Meilleur score Turbulences + ' + RN_FACTOR + ' × meilleur score Rase-Nuages, par prénom.' },
+    { id: 't', label: 'Turbulences', hint: 'Meilleur score de chacun à Turbulences.' },
+    { id: 'rn', label: 'Rase-Nuages', hint: 'Meilleur score de chacun à Rase-Nuages (compte ' + RN_FACTOR + ' fois dans le général).' }
+  ];
+  let view = 'total', all = [], fresh = false;
+  VIEWS.forEach(v => {
+    const bt = document.createElement('button'); bt.type = 'button'; bt.role = 'tab'; bt.textContent = v.label; bt.dataset.v = v.id;
+    bt.onclick = () => { view = v.id; render() };
+    tabs.append(bt);
+  });
 
   function render() {
     const me = key(nameEl && nameEl.value);
+    tabs.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b.dataset.v === view));
+    hint.textContent = VIEWS.find(v => v.id === view).hint;
+    const rows = view === 'total' ? all.slice().sort((a, b) => b.total - a.total || a.name.localeCompare(b.name))
+      : all.filter(r => r[view] != null).sort((a, b) => b[view] - a[view] || a.name.localeCompare(b.name));
     ol.textContent = '';
     rows.forEach((r, i) => {
+      const last = view === 'total' && i === rows.length - 1 && rows.length > 2;
       const li = document.createElement('li');
-      if (me && r.k === me) li.className = 'me';
-      else if (i === rows.length - 1 && rows.length > 2) li.className = 'low';
+      if (me && r.k === me) li.className = 'me'; else if (last) li.className = 'low';
       const a = document.createElement('span'); a.className = 'rk'; a.textContent = i + 1;
       const b = document.createElement('span'); b.className = 'nm'; b.textContent = r.name;
       const d = document.createElement('span'); d.className = 'det';
-      d.append('✈️ ' + (r.t ?? '–') + ' · ☁️ ' + (r.rn == null ? '–' : r.rn + ' × 5'));
-      if (r.t == null || r.rn == null) { const w = document.createElement('b'); w.textContent = ' · 1 jeu sur 2'; d.append(w) }
-      if (i === rows.length - 1 && rows.length > 2) d.append(' · 🍻 paie sa tournée');
-      b.append(d);
-      const c = document.createElement('span'); c.className = 'sc'; c.textContent = r.total;
+      if (view === 'total') {
+        d.append('✈️ ' + (r.t ?? '–') + ' · ☁️ ' + (r.rn == null ? '–' : r.rn + ' × ' + RN_FACTOR));
+        if (r.t == null || r.rn == null) { const w = document.createElement('b'); w.textContent = ' · 1 jeu sur 2'; d.append(w) }
+        if (last) d.append(' · 🍻 paie sa tournée');
+      } else if (view === 'rn') d.append('= ' + r.rn * RN_FACTOR + ' pts au général');
+      if (d.textContent) b.append(d);
+      const c = document.createElement('span'); c.className = 'sc'; c.textContent = view === 'total' ? r.total : r[view];
       li.append(a, b, c); ol.append(li);
     });
-    st.textContent = rows.length ? 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : 'Aucun score pour l\'instant.';
+    st.textContent = rows.length ? (fresh ? 'Mis à jour à ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '') : (fresh ? 'Aucun score pour l\'instant.' : st.textContent);
   }
+  render();
 
   async function get(table) {
     const r = await fetch(URL_ + '/rest/v1/' + table + '?select=name,best,updated_at&limit=1000', { headers: H_ });
@@ -130,9 +152,8 @@
         m.set(k, o);
       });
       add(t, 't'); add(rn, 'rn');
-      rows = [...m.values()].map(o => ({ ...o, total: (o.t || 0) + Math.round((o.rn || 0) * RN_FACTOR) }))
-        .sort((a, b) => b.total - a.total || a.name.localeCompare(b.name));
-      render();
+      all = [...m.values()].map(o => ({ ...o, total: (o.t || 0) + Math.round((o.rn || 0) * RN_FACTOR) }));
+      fresh = true; render();
     } catch (e) { st.textContent = 'Classement général momentanément indisponible (' + (e.message || e) + ').' }
   }
 
