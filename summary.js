@@ -44,6 +44,9 @@
   .race .rnote{color:var(--mute);font-size:12px;margin:4px 2px 0}
   .race text{font-family:system-ui,sans-serif}
   .tot .rk{position:relative}
+  .tot .rk.med{font-size:22px;line-height:1}
+  .tot li.m1{box-shadow:inset 3px 0 #ffd166}.tot li.m2{box-shadow:inset 3px 0 #cfd8e6}.tot li.m3{box-shadow:inset 3px 0 #d08a4e}
+  .tot li.m1 .sc{color:#ffd166}
   .tot .rk i{display:block;font-style:normal;font-size:10px;font-weight:800;line-height:1.1}
   .upc{color:#3ddc84}.dnc{color:#ff6b6b}.nw{color:#ffd166}.eq{color:var(--mute)}
   .tot li.glow{animation:glow 2.2s ease-out}
@@ -297,6 +300,7 @@
       const li = document.createElement('li'); li.dataset.k = r.k;
       if (k && r.k === k) li.className = 'me'; else if (last) li.className = 'low';
       const a = document.createElement('span'); a.className = 'rk'; a.textContent = i + 1;
+      if (view === 'total' && i < 3) { a.textContent = ['🥇', '🥈', '🥉'][i]; a.classList.add('med'); a.setAttribute('aria-label', (i + 1) + (i ? 'e' : 'er')); li.classList.add('m' + (i + 1)) }
       if (view === 'total' && seen) {
         const b = seen.r[r.k], ar = document.createElement('i');
         if (!b) { ar.className = 'nw'; ar.textContent = 'NEW' }
