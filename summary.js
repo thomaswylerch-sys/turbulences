@@ -375,6 +375,8 @@
     const k = me(), before = k && stat(k);
     const pv = before ? { rank: before.rank, total: before.r.total } : null;
     await load();
+    const p0 = overMsg();
+    if (k && HIDDEN.has(k) && p0) { p0.textContent = '⚠️ Ton score est bien enregistré, mais le pseudo « ' + nameEl.value.trim() + ' » n\'apparaît pas au classement. Rejoue avec ton vrai prénom pour y figurer.'; return }
     const s = k && stat(k), p = overMsg(); if (!p || !s) return;
     const again = document.getElementById('btnAgain'); if (again) again.classList.add('pulse');
     const n = ranked.length, gapUp = s.up ? s.up.total - s.r.total + 1 : 0;
