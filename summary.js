@@ -13,7 +13,11 @@
   // Même règle pour les deux jeux : sans accents, minuscules, espaces réduits.
   const key = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
   // Pseudos retirés des classements (les scores restent en base, ils ne sont simplement plus affichés).
-  const HIDDEN = new Set(['valentina', 'poigne de main ferme', 'cdp drag and drop', 'toto', 'thomas g', 'jai aime bee le brav', 'mc solar', 'kim jong-un', 'hugo', 'monthey2027']);
+  const HIDDEN = new Set(['valentina', 'poigne de main ferme', 'cdp drag and drop', 'toto', 'thomas g', 'jai aime bee le brav', 'mc solar', 'monthey2027']);
+  // Pseudos regroupés sous un prénom : pseudo -> prénom affiché.
+  const ALIAS = { 'kim jong-un': 'Hugo' };
+  const pk = n => { const k = key(n); return ALIAS[k] ? key(ALIAS[k]) : k };
+  const pn = n => ALIAS[key(n)] || (n || '').trim();
   const nameEl = document.getElementById('name');
 
   const css = document.createElement('style');
@@ -170,7 +174,7 @@
   function series() {
     // rejoue l'historique : après chaque record, total et rang de chacun
     const st = new Map(), pts_ = new Map(), names = new Map();
-    const ev = hist.map(h => ({ k: key(h.name), g: h.game, b: h.best, at: Date.parse(h.at), name: h.name.trim() })).filter(e => e.k && e.at && !HIDDEN.has(e.k)).sort((a, b) => a.at - b.at);
+    const ev = hist.map(h => ({ k: pk(h.name), g: h.game, b: h.best, at: Date.parse(h.at), name: pn(h.name) })).filter(e => e.k && e.at && !HIDDEN.has(e.k)).sort((a, b) => a.at - b.at);
     for (const e of ev) {
       const o = st.get(e.k) || { t: 0, rn: 0 }; o[e.g] = Math.max(o[e.g], e.b); st.set(e.k, o); names.set(e.k, e.name);
       const tot = [...st].map(([k, v]) => [k, v.t + pts(v.rn)]).sort((a, b) => b[1] - a[1]);
@@ -224,7 +228,7 @@
   let lastW = 0;
   new ResizeObserver(() => { const w = svg.clientWidth; if (!race.hidden && lastW && Math.abs(w - lastW) > 4) { drawn = true; drawRace() } }).observe(race);
 
-  const me = () => key(nameEl && nameEl.value);
+  const me = () => pk(nameEl && nameEl.value);
   const nf = n => n.toLocaleString('fr-FR');
   const ago = ms => { const m = Math.round(ms / 60000); return m < 60 ? m + ' min' : m < 1440 ? Math.round(m / 60) + ' h' : Math.round(m / 1440) + ' j' };
 
@@ -343,10 +347,10 @@
       const [t, rn] = await Promise.all([get('scores'), get('scores_rn')]);
       const m = new Map();
       const add = (list, field) => list.forEach(x => {
-        const k = key(x.name); if (!k || HIDDEN.has(k)) return;
-        const o = m.get(k) || { k, name: x.name, at: '', t: null, rn: null };
+        const k = pk(x.name); if (!k || HIDDEN.has(k)) return;
+        const o = m.get(k) || { k, name: pn(x.name), at: '', t: null, rn: null };
         o[field] = Math.max(o[field] ?? 0, x.best);
-        if ((x.updated_at || '') > o.at) { o.at = x.updated_at || ''; o.name = x.name.trim() }
+        if ((x.updated_at || '') > o.at) { o.at = x.updated_at || ''; o.name = pn(x.name) }
         m.set(k, o);
       });
       add(t, 't'); add(rn, 'rn');
