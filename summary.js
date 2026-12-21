@@ -13,7 +13,7 @@
   // Même règle pour les deux jeux : sans accents, minuscules, espaces réduits.
   const key = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
   // Pseudos retirés des classements (les scores restent en base, ils ne sont simplement plus affichés).
-  const HIDDEN = new Set(['valentina', 'poigne de main ferme', 'cdp drag and drop']);
+  const HIDDEN = new Set(['valentina', 'poigne de main ferme', 'cdp drag and drop', 'toto', 'thomas g', 'jai aime bee le brav', 'mc solar', 'kim jong-un', 'hugo', 'monthey2027']);
   const nameEl = document.getElementById('name');
 
   const css = document.createElement('style');
