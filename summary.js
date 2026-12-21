@@ -12,6 +12,8 @@
   if (!el) return;
   // Même règle pour les deux jeux : sans accents, minuscules, espaces réduits.
   const key = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+  // Pseudos retirés des classements (les scores restent en base, ils ne sont simplement plus affichés).
+  const HIDDEN = new Set(['valentina', 'poigne de main ferme', 'cdp drag and drop']);
   const nameEl = document.getElementById('name');
 
   const css = document.createElement('style');
@@ -168,7 +170,7 @@
   function series() {
     // rejoue l'historique : après chaque record, total et rang de chacun
     const st = new Map(), pts_ = new Map(), names = new Map();
-    const ev = hist.map(h => ({ k: key(h.name), g: h.game, b: h.best, at: Date.parse(h.at), name: h.name.trim() })).filter(e => e.k && e.at).sort((a, b) => a.at - b.at);
+    const ev = hist.map(h => ({ k: key(h.name), g: h.game, b: h.best, at: Date.parse(h.at), name: h.name.trim() })).filter(e => e.k && e.at && !HIDDEN.has(e.k)).sort((a, b) => a.at - b.at);
     for (const e of ev) {
       const o = st.get(e.k) || { t: 0, rn: 0 }; o[e.g] = Math.max(o[e.g], e.b); st.set(e.k, o); names.set(e.k, e.name);
       const tot = [...st].map(([k, v]) => [k, v.t + pts(v.rn)]).sort((a, b) => b[1] - a[1]);
@@ -341,7 +343,7 @@
       const [t, rn] = await Promise.all([get('scores'), get('scores_rn')]);
       const m = new Map();
       const add = (list, field) => list.forEach(x => {
-        const k = key(x.name); if (!k) return;
+        const k = key(x.name); if (!k || HIDDEN.has(k)) return;
         const o = m.get(k) || { k, name: x.name, at: '', t: null, rn: null };
         o[field] = Math.max(o[field] ?? 0, x.best);
         if ((x.updated_at || '') > o.at) { o.at = x.updated_at || ''; o.name = x.name.trim() }
